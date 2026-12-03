@@ -66,7 +66,7 @@ Before a physical run, inspect your account's usage/compute panel. Queue and exe
 
 Download important Outputs individually and keep a manifest. Do not assume a whole-project archive button exists. Preserve sources separately from generated outputs. Check the current [storage policy](https://www.vulkos.co.uk/docs/projects/storage) and your account plan; retention can expire, and output retention differs from source persistence.
 
-For course help, bring the page number, project name, exact action, testbench, source/config snapshot, and relevant log excerpt to a Stone Arch Silicon course session. For platform errors use Vulkos support and the run ID. Do not send passwords or account tokens. An unavailable optional viewer does not block learning: later lessons provide worked examples and explicitly allow `NOT EXPOSED` evidence.
+For course help, use [ASIC 101 Issues](https://github.com/Stone-Arch-Silicon/ASIC_101/issues) or a Stone Arch Silicon course session. Include the page number, exact action, testbench and a minimal non-sensitive reproduction; share full source/config/run evidence with the organizer through the course’s designated channel. For platform errors use Vulkos support and the run ID. Do not send passwords or account tokens. An unavailable optional viewer does not block learning: later lessons provide worked examples and explicitly allow `NOT EXPOSED` evidence.
 
 ## Checkpoint
 

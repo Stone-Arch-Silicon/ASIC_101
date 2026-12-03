@@ -87,8 +87,6 @@ For ASIC 101, use two 4-bit lookahead blocks.
 
 Save the ripple snapshot outside active Inputs. For the CLA experiment, replace the contents of the single active `src/adder8.v` with the following complete file. Do not leave another adder8 definition in the project.
 
-with:
-
 ```verilog
 module cla4 (
   input  wire [3:0] a,
