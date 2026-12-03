@@ -24,97 +24,38 @@ Can another person reproduce it?
 What remains before real fabrication?
 ```
 
-## 1. Final repository structure
+## 1. Build a browser-course handoff
 
-A strong repository may look like:
+Keep this evidence outside active Vulkos Inputs. Git is optional; a clearly named folder/archive with exact files is acceptable.
 
-```text
-asic_101/
-├── rtl/
-│   ├── adder8.v
-│   ├── alu_core.v
-│   └── alu_top.v
-├── rtl_variants/
-│   ├── ripple/
-│   ├── cla/
-│   └── carry_select/
-├── sim/
-│   ├── adder8_tb.v
-│   ├── alu_tb.v
-│   └── alu_wave_tb.v
-├── scripts/
-│   └── synth.ys
-├── asic/
-│   └── config.json
-├── asic_variants/
-│   ├── ripple/
-│   ├── cla/
-│   └── carry_select/
-├── build/
-├── reports/
-│   ├── asic_environment.txt
-│   ├── baseline_config.json
-│   ├── baseline_run_tag.txt
-│   ├── sky130_cell_counts.txt
-│   ├── ppa_baseline.md
-│   ├── signoff_summary.md
-│   ├── file_format_cheatsheet.md
-│   └── adder_architecture_comparison.md
-├── screenshots/
-│   ├── 01_floorplan.png
-│   ├── 02_pdn.png
-│   ├── 03_placement.png
-│   ├── 04_clock_tree.png
-│   ├── 05_routing.png
-│   └── 06_final_gds.png
-└── README.md
-```
+| Saved location | Contents |
+| --- | --- |
+| `inputs/src/` | adder8.v, alu_core.v, alu_top.v |
+| `inputs/tb/` | adder8_tb.v, alu_tb.v, alu_wave_tb.v, alu_top_tb.v |
+| `inputs/config.json` | Full root configuration actually run |
+| `variants/` | Separate exact snapshots for ripple, CLA, carry select |
+| `reports/environment_record.md` | Page 12 environment and version record |
+| `reports/verification/` | Result logs tied to each source snapshot |
+| `reports/ppa_baseline.md` | Metrics with stage, corner, unit and assumptions |
+| `reports/signoff_summary.md` | Named checks and explicit statuses |
+| `reports/adder_architecture_comparison.md` | Controlled comparison and limits |
+| `reports/artifact_manifest.md` | Downloaded outputs, run IDs, stages and missing items |
+| `screenshots/` | Correctly labeled available views |
+| `README.md` | Architecture, evidence, reproduction steps, unresolved issues |
 
-You do **not** need to commit every huge temporary run artifact if that makes the repository impractical.
+Download important files individually if no project archive is offered. Include exact source/configuration and the generated evidence you cite; you need not preserve every disposable intermediate. Do not put generated netlists or old testbench variants back into active Inputs.
 
-But another engineer must have enough source, configuration, versions, and evidence to reproduce the flow.
+## 2. Identify the exact source snapshot
 
-## 2. Record the exact source revision
+Give the handoff a revision/date label and list every input file. If using Git, record the commit and any modifications; a commit hash alone cannot identify uncommitted source. A non-Git snapshot must still contain the exact bytes used for each run.
 
-Before final submission:
+Current editor contents are not proof of an older run's inputs. Associate every result with its own source/config snapshot and run ID.
 
-```bash
-cd ~/asic_101
-git status
-git rev-parse HEAD
-```
+## 3. Preserve environment_record.md
 
-Store the commit hash in your final report.
+Use the Page 12 record with template, date, run IDs, PDK, library, and exposed LibreLane/Yosys/OpenROAD/simulator versions and revisions. Preserve resolved configuration when available. For each missing version write NOT EXPOSED.
 
-If you have uncommitted design changes, the hash alone does not describe what you ran.
-
-A reproducible result should correspond to a clean, identifiable source state.
-
-## 3. Record the tool environment
-
-Your Page 12 file:
-
-```text
-reports/asic_environment.txt
-```
-
-should include at least:
-
-```text
-LibreLane version
-Yosys version
-OpenROAD version
-date
-```
-
-Also record the PDK and SCL:
-
-```text
-sky130A
-sky130_fd_sc_hd
-```
-
-If your LibreLane run records a resolved configuration or PDK revision, preserve that information too.
+This limitation can prevent exact future reproduction under a hosted upgrade; disclose it instead of inventing a version.
 
 ## 4. Record the exact configuration
 
@@ -141,9 +82,10 @@ For example:
 Adder unit test: PASS
 ALU directed waveform test: PASS
 ALU exhaustive combinational regression: PASS — 524,288 vectors
+Registered wrapper: PASS — 37 reset/latency/flag checks
 ```
 
-If you changed adder architectures, each one should pass the same functional contract before its physical metrics are considered.
+These lines are an example format, not results to copy. Attach actual passing markers and logs, and state the simulator and selected testbench. Each architecture must pass the same contract; the core test does not verify wrapper latency/reset.
 
 ## 6. PPA evidence
 
@@ -156,6 +98,8 @@ value
 unit
 corner/assumption where relevant
 source report or metric file
+run ID and source/config snapshot
+analysis stage and cell/count scope
 ```
 
 Do not write:
@@ -208,7 +152,7 @@ Include a table like:
 | Hold timing | PASS/FAIL | |
 ```
 
-Do not use the word `PASS` unless you can point to evidence.
+Use PASS, FAIL, NOT RUN, NOT EXPOSED, or UNKNOWN as defined on Page 22. Include KLayout DRC/XOR separately when disabled. Do not use PASS without evidence or interpret absent reports as zero violations.
 
 ## 9. Explain the critical path
 
@@ -225,24 +169,15 @@ input register
 → output register
 ```
 
-Then explain whether cell delay or wire delay is significant.
+Then explain whether cell delay or wire delay is significant when the detailed report supports it. If no detailed path is exposed, label the Page 20 worked example as illustrative and limit your actual-result claims to the available timing summaries.
 
 If your architectural experiment changed the critical path, explain that too.
 
-## 10. Explain the final layout
+## 10. Explain the layout with honest captions
 
-Use your chronological screenshots to explain:
+Use the Page 23 evidence timeline. Label each screenshot with run ID and actual stage. Use native Vulkos layout views; desktop KLayout is optional. A final-layout power/placement/clock view remains final-state evidence, not a historical intermediate snapshot.
 
-```text
-floorplan
-power grid
-placement
-clock tree
-routing
-final GDS
-```
-
-Someone looking at the pictures should understand what changed from one stage to the next.
+Missing intermediate databases or viewers do not prevent course completion. Explain the stage and record its evidence limitation; do not fabricate six chronological screenshots.
 
 ## 11. Explain what the final GDS actually contains
 
@@ -343,25 +278,17 @@ A recommended final `README.md` outline is:
 ## What remains before fabrication
 ```
 
-## 15. Reproduction instructions should be short and exact
+## 15. Give exact browser reproduction steps
 
-A new engineer should not need to reverse-engineer your environment from screenshots.
+1. Create the named 4-bit Binary Counter reference and ALU projects as on Page 12.
+2. Restore the snapshot's three design files under `src/`, using exactly one adder definition.
+3. Restore one testbench at a time for Icarus, or use Verilator's explicit picker. Run Check and Simulate for adder, core, directed and wrapper tests; compare counts and result markers.
+4. Restore the complete root config, including template fields and nested overrides; compare resolved settings.
+5. Check compute availability, then **Tools → LibreLane → Run LibreLane**.
+6. Select the new run, **Inspect → Open analysis**, choose post timing, and record final check statuses.
+7. Open the available native 2D/3D layout, then download cited outputs and update the manifest.
 
-At minimum, document something like:
-
-```bash
-# enter LibreLane environment
-nix-shell ~/librelane/shell.nix
-
-# run baseline
-cd ~/asic_101/asic
-librelane config.json
-
-# inspect final layout
-librelane --last-run --flow OpenInKLayout config.json
-```
-
-Also document how to rerun the functional verification from Part 1.
+State which environment versions cannot be pinned and what comparison differences that permits. No shell/Nix command is required for this route.
 
 ## 16. Final concept check
 
@@ -392,56 +319,32 @@ If you can explain those questions and show the corresponding evidence from your
 
 ## 17. Final completion checklist
 
-### Functional design
+### Required functional and engineering evidence
 
-- [ ] RTL is committed and identifiable by Git revision
-- [ ] adder verification passes
-- [ ] ALU directed verification passes
-- [ ] exhaustive ALU regression passes
-- [ ] any architecture variants also pass the same tests
+- [ ] Exact source/config snapshots are identifiable.
+- [ ] Adder, exhaustive core, directed and wrapper tests pass with their expected counts.
+- [ ] Each compared architecture passes the same tests.
+- [ ] PDK/library and exposed versions are recorded; missing versions are labeled.
+- [ ] Actual run status and any blocked/failed stages are recorded.
+- [ ] Available final setup/hold metrics have stage, corner and units.
+- [ ] Area/count/power results include scope and assumptions, or explicit missing statuses.
+- [ ] Named physical checks distinguish PASS, FAIL, NOT RUN, NOT EXPOSED and UNKNOWN.
+- [ ] Architecture conclusions use comparable evidence and label hypotheses.
+- [ ] The artifact manifest, browser reproduction steps and known limitations are complete.
+- [ ] The concept questions above can be explained in my own words.
 
-### Reproducibility
+### Conditional evidence
 
-- [ ] LibreLane version recorded
-- [ ] Yosys version recorded
-- [ ] OpenROAD version recorded
-- [ ] PDK recorded
-- [ ] standard-cell library recorded
-- [ ] exact configuration preserved
-- [ ] reproduction commands documented
-
-### Physical design
-
-- [ ] technology-mapped standard-cell netlist inspected
-- [ ] floorplan inspected
-- [ ] PDN inspected
-- [ ] placement inspected
-- [ ] clock tree inspected
-- [ ] routing inspected
-- [ ] parasitics located
-- [ ] timing reports inspected
-- [ ] final GDS opened in KLayout
-
-### Engineering analysis
-
-- [ ] baseline PPA table complete
-- [ ] critical path documented
-- [ ] setup status documented
-- [ ] hold status documented
-- [ ] DRC status documented
-- [ ] LVS status documented
-- [ ] antenna status documented
-- [ ] unresolved warnings listed
-- [ ] architecture comparison completed fairly
+- [ ] Preserve available netlists, parasitics, detailed paths, stage views and GDS.
+- [ ] Label unavailable artifacts/viewers; use the lesson's worked examples for explanation.
+- [ ] Organize real stage views chronologically; identify final-only views as final.
+- [ ] Distinguish estimated power/timing, hardened macro, fabrication and measured silicon.
 
 ### Handoff
 
-- [ ] file-format cheat sheet complete
-- [ ] stage screenshots organized chronologically
-- [ ] README explains the flow in your own words
-- [ ] claims distinguish estimates from measurements
-- [ ] claims distinguish hardened macro from fabricated silicon
-- [ ] known limitations are explicit
+Bring the README and saved evidence package to the Stone Arch Silicon course session and use the submission destination supplied by the course organizer. This page does not invent a public upload address or an automatic submission service. If a required hosted run is blocked by access/quota, record the blocker and completed learning work so the organizer can assess it.
+
+Completing the educational report with documented limitations does not qualify the macro for fabrication; the integration program's checks remain separate.
 
 ## References
 

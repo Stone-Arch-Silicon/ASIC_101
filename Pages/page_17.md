@@ -52,7 +52,7 @@ high-fanout nets
 
 Packing one cluster tightly may make another net impossible to route cleanly.
 
-Physical design is a global optimization problem.
+Physical design is a global optimization problem. **Fanout** counts driven sink pins, not necessarily distinct cells. Electrical load also includes pin capacitance and wire capacitance: equal fanout can have different load when sink types or wire lengths differ.
 
 ## 3. Global placement
 
@@ -120,33 +120,13 @@ DRC problems
 
 ## 7. Find placement stages
 
-Run:
+In the selected run's stage list/logs locate global placement, detailed placement, and repair/optimization steps. Names vary by flow release. Record their actual names and completion states; the browser route does not use `find` or `grep` commands.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+## 8. Inspect cell locations in Vulkos
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'placement|globalplacement|detailedplacement|gpl|dpl'
-```
+Use **Inspect → 2D interactive layout** when available. Zoom into standard-cell rows, click a cell, and read its type, size, and connections in the inspector. Use **Colour cells by → Kind** to separate categories; the **Find signal or cell** field can locate an instance.
 
-The names may vary slightly by LibreLane release.
-
-## 8. Inspect the final placement
-
-Open OpenROAD:
-
-```bash
-librelane --last-run --flow OpenInOpenROAD config.json
-```
-
-Zoom into the cell rows.
-
-Individual standard cells should appear as many small rectangles packed along legal rows.
-
-Try selecting or highlighting instances.
-
-Notice that the physical design contains more than the neat conceptual blocks from your RTL.
+If only final GDS is available, title your image “final cell placement,” not “post-placement stage.” An actual placement-stage snapshot is optional. If the native inspector is unavailable, describe the known cell classes below and record that limitation.
 
 ## 9. Why did extra cells appear?
 
@@ -167,7 +147,18 @@ Some optimize timing or electrical behavior.
 
 Others satisfy physical/manufacturing requirements.
 
-That is normal.
+A small name legend helps you inspect the result:
+
+| Name/function | Purpose |
+| --- | --- |
+| buf | Signal buffering/drive or timing repair |
+| clkbuf | Clock distribution |
+| fill | Fill physical gaps and preserve row structures |
+| tap | Tie transistor bodies/wells to supply |
+| diode | May support antenna repair; confirm its connection |
+| dfxtp | Positive-edge storage |
+
+Fill and tap cells may be hidden by default in the native viewer. A visible rectangle count is therefore not a complete cell census. Compare explicit report counts at named stages, separating logic, sequential, clock/buffer, and physical-only categories.
 
 ## 10. Placement changes timing before routing is even finished
 
@@ -196,7 +187,7 @@ right corner: extremely dense
 
 Average utilization alone cannot describe local routability.
 
-This is why placement tools use density and congestion maps.
+This is why placement tools use density and congestion maps. Such a heatmap is not guaranteed in Vulkos. If absent, use the conceptual example above and record NOT EXPOSED; cell coloring is not a congestion measurement.
 
 ## 12. Save placement evidence
 
@@ -206,7 +197,7 @@ Save:
 screenshots/placement.png
 ```
 
-If OpenROAD provides a useful congestion or density heatmap for your run, save an additional image:
+If your selected run exposes a genuine congestion/density map, save an additional image with its stage, scale and units:
 
 ```text
 screenshots/placement_heatmap.png
@@ -232,9 +223,9 @@ Answer:
 - [ ] you understand why placement affects wirelength and delay
 - [ ] you understand congestion conceptually
 - [ ] you found the placement stages
-- [ ] you inspected standard-cell locations
+- [ ] you inspected native cell locations or documented the unavailable view
 - [ ] you know why extra cells may appear after physical optimization
-- [ ] you saved placement evidence
+- [ ] you saved placement evidence with correct stage and cell-count scope
 
 ## References
 

@@ -89,7 +89,7 @@ M4: horizontal
 M5: vertical
 ```
 
-Do not treat that exact sequence as universal.
+This sequence is only an illustration, not a SKY130 layer assignment. Record the actual routing layer names, preferred directions, and allowed signal/power use from your run configuration or technology LEF when exposed. If that data is absent, mark it NOT EXPOSED rather than inferring rules from colors.
 
 The PDK defines the real rules.
 
@@ -122,57 +122,25 @@ obstructions
 minimum area
 ```
 
+**Via enclosure** requires surrounding metal to extend beyond a via cut by a required margin; merely touching the cut is insufficient. **Minimum area** requires enough total metal polygon area, even when its width is legal. For a purely illustrative rule, a 0.2 × 0.2 µm via cut with 0.1 µm enclosure needs at least a 0.4 × 0.4 µm enclosing rectangle. These numbers are not SKY130 rules.
+
 This is where an approximate routing plan becomes actual mask geometry.
 
-## 6. Find routing stages
+## 6. Find routing evidence
 
-Run:
+In the saved run's stage list/logs locate global routing, detailed routing, and antenna checking/repair. Record what actually ran and the artifact names. Initial violations, repair attempts, and final remaining violations are different quantities.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+## 7. Inspect routing in the native 2D viewer
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'route|routing|grt|drt|antenna'
-```
+Choose **Inspect → 2D interactive layout**. Fit the design, then toggle individual **Metal layers** and the **Power grid** separately. Find one signal by name and click its route. The net inspector can show its driver, receiving pins, and connected geometry when supported.
 
-You should see global- and detailed-routing-related work as well as antenna-related checks or repair.
+Record the actual layer names and follow vias between layers. A layer visibility change is a different view of the same final artifact, not a new flow stage. If connectivity inspection is unavailable, limit your claim to visible geometry.
 
-## 7. Inspect routing in OpenROAD
+## 8. Inspect 3D geometry
 
-Open:
+Use **Inspect → Open 3D GDS** when available. Toggle layers and rotate/zoom to understand the stacked geometry and vias. Use 2D connectivity inspection for electrical-net claims; a 3D image alone does not prove two touching-looking shapes are connected.
 
-```bash
-librelane --last-run --flow OpenInOpenROAD config.json
-```
-
-Use layer visibility controls.
-
-Try this sequence:
-
-```text
-show all routing layers
-hide upper layers
-show only one or two layers
-show vias
-highlight one signal net
-```
-
-The purpose is to train your eye to separate layers instead of seeing one giant colored picture.
-
-## 8. Inspect routing in KLayout
-
-Open:
-
-```bash
-librelane --last-run --flow OpenInKLayout config.json
-```
-
-KLayout shows the final geometric representation extremely well.
-
-Toggle layers one at a time.
-
-Notice that one electrical connection may move through several layers using vias.
+No desktop KLayout installation is required. If only one native viewer is exposed, use it and document the other as unavailable.
 
 ## 9. What happens in congestion?
 
@@ -211,7 +179,7 @@ antenna diodes
 
 depending on the flow and process.
 
-This is a great example of a problem that is almost invisible at the RTL level.
+An antenna violation can be repaired during routing. Preserve the **final remaining** violation count separately from the number originally detected or repaired. A diode instance by itself does not prove the final check passed.
 
 ## 11. Routing creates the parasitics that timing must analyze
 
@@ -231,7 +199,7 @@ The next page extracts those effects and feeds them into timing analysis.
 
 ## 12. Save routing evidence
 
-Save at least two screenshots:
+When the viewer is available, save two views of the same final routed artifact and label the run/stage:
 
 ```text
 screenshots/routing_all_layers.png
@@ -257,8 +225,8 @@ Answer:
 - [ ] you understand global vs detailed routing
 - [ ] you understand metal layers and vias
 - [ ] you found routing-related stages
-- [ ] you inspected routing in OpenROAD
-- [ ] you inspected final geometry in KLayout
+- [ ] you inspected available native routing/connectivity
+- [ ] you inspected native final geometry or documented the viewer limitation
 - [ ] you know what an antenna violation represents
 - [ ] you saved routing screenshots and notes
 

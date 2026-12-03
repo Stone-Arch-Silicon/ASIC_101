@@ -89,10 +89,38 @@ function inline(raw){
   return s;
 }
 function splitRow(row){
-  var r = row.trim();
+  var r = row.trim(), cells = [], cell = "", ticks = 0;
   if (r.charAt(0) === "|") r = r.slice(1);
-  if (r.charAt(r.length - 1) === "|") r = r.slice(0, -1);
-  return r.split("|").map(function(c){ return c.trim(); });
+  for (var i = 0; i < r.length; ){
+    var ch = r.charAt(i);
+    // Consume escape pairs together so an escaped backslash does not hide a separator.
+    if (ch === "\\" && i + 1 < r.length){
+      var next = r.charAt(i + 1);
+      cell += next === "|" ? "|" : ch + next;
+      i += 2;
+      continue;
+    }
+    if (ch === "`"){
+      var end = i;
+      while (r.charAt(end) === "`") end++;
+      var width = end - i;
+      if (!ticks) ticks = width;
+      else if (ticks === width) ticks = 0;
+      cell += r.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (ch === "|" && !ticks){
+      cells.push(cell.trim());
+      cell = "";
+    } else {
+      cell += ch;
+    }
+    i++;
+  }
+  // A final unescaped separator closes the row instead of adding a phantom cell.
+  if (cell.trim() || r.charAt(r.length - 1) !== "|") cells.push(cell.trim());
+  return cells;
 }
 function buildList(items){
   var html = "", stack = [], prev = -1;
@@ -292,28 +320,28 @@ function bindCopy(){
 }
 /* Default browser workflow; local CLI examples remain optional. */
 const VULKOS_GUIDE = {
-  "1": "Start in Vulkos with Page 2. The default course route uses a browser project, not a local EDA installation.",
-  "3": "Use the truth tables and exercises below to predict results before writing RTL. No tool installation is needed.",
-  "4": "Create src/logic_demo.v in the project explorer. Use editor diagnostics to fix syntax; run its self-checking testbench when introduced on Page 5.",
-  "5": "Create tb/logic_demo_tb.v. Configure verification for logic_demo and this testbench, run it, and save the PASS/mismatch output. Inspect waveforms if your project exposes them; a lead can supply a trace for the waveform exercise.",
-  "6": "Create the register module under src/ and its testbench under tb/. Run verification and trace clock/reset behavior. Save a short directed trace or signal table.",
-  "7": "Create src/adder8.v and the corresponding testbench under tb/. Run the exhaustive adder test and preserve the result. Fix failures before building the ALU.",
-  "8": "Create src/alu_core.v and src/alu_top.v. Include src/adder8.v in the design sources. Check the hierarchy and wrapper latency before running the complete testbench.",
-  "9": "Run the exhaustive ALU testbench against alu_core: all 524,288 combinations. Run a separate directed test for the registered wrapper. Preserve the exact test output, not just a successful physical build.",
-  "10": "Use Vulkos synthesis results and the schematic viewer to study the mapped logic after the first physical run on Page 13. The standalone generic Yosys-script exercise below is optional; distinguish generic gates from SKY130-mapped cells.",
-  "11": "Read the file-format and PDK concepts below. Vulkos manages the hosted process files; you still record the PDK, library and constraints for your run.",
-  "14": "Open your baseline run in Analysis. Read synthesis statistics and the schematic viewer. Inspect the mapped netlist if it is offered as an output; otherwise record that artifact as unavailable and ask a lead for a reference.",
-  "15": "Use the baseline configuration to calculate die/core dimensions. Inspect the available layout and floorplan-stage logs. An intermediate floorplan view requires an exposed artifact or a lead-provided reference; final GDS is not an intermediate floorplan screenshot.",
-  "16": "Inspect power-grid information in the available logs and layout. Identify supply/ground structures only when the layers or report support that identification. Desktop PDN inspection commands below are optional.",
-  "17": "Read placement-stage logs and available utilization/area metrics. Use the layout for physical context. Record unavailable placement/congestion views rather than treating final routed GDS as a placement-only view.",
-  "18": "Read CTS-stage logs and the timing analysis for the registered alu_top clock. Explain launch/capture registers and skew. Use detailed clock reports only if exposed; desktop clock-tree inspection is optional.",
-  "19": "Inspect routing-stage logs and the final GDS viewer. Relate metal/vias to the routing concepts below and preserve the actual routing/signoff status.",
-  "20": "Open Analysis timing for the same completed run. Record setup/hold results, clock period, analysis corner and available critical-path detail. Record missing SPEF or detailed path exports as unavailable.",
-  "21": "Record power, timing and area from the same run. Include units, clock constraint, corner and activity assumptions when exposed. These are tool estimates, not measured silicon.",
-  "22": "Read the run signoff results and logs. Record DRC/LVS status, antenna results if available, and every unresolved or unrun check. Build success alone does not establish all checks passed.",
-  "23": "Inventory the run outputs the platform actually exposes. Save available GDS, netlist, reports and metadata. Intermediate ODB/DEF inspection is optional when those artifacts are unavailable in the hosted workspace.",
-  "24": "Compare one adder implementation at a time. Preserve the same top module, testbench, process, library, clock and floorplan. Re-run verification before each physical variant, then compare saved runs and available metrics.",
-  "25": "Archive exact source and config, verification output, run identifiers, available environment metadata, metrics, signoff status and layout evidence. Explain how to reproduce the hosted run and list artifacts the platform did not expose."
+  "1": "Start with Page 2. The browser course does not require a local EDA installation.",
+  "3": "Predict the truth tables and bit patterns before writing RTL.",
+  "4": "Create src/logic_demo.v in a blank project; use Tools → Icarus Verilog → Check.",
+  "5": "Run one testbench at a time. Expect eight cases and VULKOS_RESULT: PASS; use Inspect → Open waves.",
+  "6": "Use a separate register project. Check reset, five expected observations, and the clock timeline.",
+  "7": "The adder test checks 131,072 cases. Preserve the final result marker and exact source.",
+  "8": "Inputs captured at edge N produce outputs just after N+1. Page 9 tests the wrapper separately.",
+  "9": "Run the exhaustive core, six-case directed, and 37-check wrapper tests separately.",
+  "10": "Read synthesis concepts now; inspect your Page 13 run afterward. Generic and mapped cells are different stages.",
+  "11": "Record the PDK, library and constraints; the hosted platform supplies the process files.",
+  "14": "Classify the actual synthesis stage. Partial post_dff area is not final total cell area.",
+  "15": "Inspect native geometry. Final GDS views must be labeled final, even when showing floorplan features.",
+  "16": "Enable the native power-grid view when available and verify net names. Record unknown power-integrity assumptions.",
+  "17": "Use native cell inspection and named-stage statistics. A cell-color view is not a congestion heatmap.",
+  "18": "Trace the clock tree across buffer outputs. Positive capture skew helps setup and hurts hold.",
+  "19": "Use native 2D connectivity and 3D geometry where offered; preserve final routing/antenna status.",
+  "20": "Choose post timing for the final routed result. Record separate setup/hold corners and explicit units.",
+  "21": "Keep stage, scope, units, corner and activity assumptions with every metric.",
+  "22": "Use PASS, FAIL, NOT RUN, NOT EXPOSED or UNKNOWN. Flow completion alone proves none of these individual checks.",
+  "23": "Inventory actual outputs. Missing intermediate views are optional; never invent a stage history from final-layer toggles.",
+  "24": "Keep one adder definition active. Verify every variant before comparing identical physical settings.",
+  "25": "Preserve exact inputs, test logs, run IDs, environment metadata and cited outputs. Follow the browser handoff checklist."
 };
 function addVulkosWorkflow(p){
   const panel = document.createElement('aside');
@@ -322,9 +350,7 @@ function addVulkosWorkflow(p){
   panel.innerHTML = '<strong>Browser lab · Vulkos</strong><p>'
     + escHtml(VULKOS_GUIDE[p.n] || 'Follow this lesson in your Vulkos project. No local EDA installation is required.')
     + '</p><p><a href="https://www.vulkos.co.uk/" target="_blank" rel="noopener">Open Vulkos ↗</a> · <a href="#page_2">Browser setup</a> · <a href="#page_13">First ALU physical run</a></p>';
-  if (![1,2,3,11,12,13].includes(p.n)) {
-    panel.innerHTML += '<p>Use <code>src/</code> for the lesson’s <code>rtl/</code> files and <code>tb/</code> for <code>sim/</code>. Local command examples below are optional. Read the HDL and concepts; you do not need to install or launch desktop tools. Verification controls depend on project setup; ask a lead if unavailable.</p>';
-  }
+  panel.innerHTML += '<p>Terminal displays logs. Follow the browser steps in this lesson; preserve result markers and run-specific evidence.</p>';
   const heading = content.querySelector("h1");
   if (heading) heading.after(panel); else content.prepend(panel);
   content.querySelectorAll('.codeblock').forEach(block => {

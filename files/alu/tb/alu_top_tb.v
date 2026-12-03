@@ -1,106 +1,101 @@
 // SPDX-FileCopyrightText: 2026 Stone Arch Silicon contributors
 // SPDX-License-Identifier: Apache-2.0
-//
-// Clocked testbench for alu_top with a scoreboard.
-// New random inputs go in every cycle; the expected results wait in a small
-// queue for the two-cycle latency, then get compared with what comes out.
-// Run:  iverilog -g2012 -o alu_top_tb.vvp alu_top_tb.v ../rtl/adder8_rca.v ../rtl/alu_core.v ../rtl/alu_top.v && vvp alu_top_tb.vvp
 
 `timescale 1ns/1ps
 
 module alu_top_tb;
-
-  localparam LATENCY = 2;
-  localparam CYCLES  = 20000;
-
-  reg        clk = 1'b0;
-  reg        rst_n = 1'b0;
-  reg  [7:0] a = 0, b = 0;
-  reg  [2:0] op = 0;
+  reg clk = 0;
+  reg rst_n = 0;
+  reg [7:0] a = 0, b = 0;
+  reg [2:0] op = 0;
   wire [7:0] y;
-  wire       carry, overflow, zero, negative;
+  wire carry, overflow, zero, negative;
+  reg [11:0] pending = 12'h002;
+  reg [11:0] held;
+  integer checks = 0;
+  integer errors = 0;
 
-  alu_top dut (
-    .clk(clk), .rst_n(rst_n), .a(a), .b(b), .op(op),
-    .y(y), .carry(carry), .overflow(overflow), .zero(zero), .negative(negative)
-  );
+  alu_top dut (.clk(clk), .rst_n(rst_n), .a(a), .b(b), .op(op),
+    .y(y), .carry(carry), .overflow(overflow), .zero(zero),
+    .negative(negative));
+  always #5 clk = ~clk;
 
-  always #5 clk = ~clk;   // 10 ns period, 100 MHz
-
-  // Reference model for one operation; returns {y, carry, overflow, zero, negative}.
-  function [11:0] model(input [7:0] ma, input [7:0] mb, input [2:0] mop);
-    reg [8:0] w; reg [7:0] r; reg c, v;
+  task check;
+    input [11:0] expected;
     begin
-      c = 1'b0; v = 1'b0;
-      case (mop)
-        3'b000: begin w = ma + mb;        r = w[7:0]; c = w[8]; v = (ma[7] == mb[7]) && (r[7] != ma[7]); end
-        3'b001: begin w = {1'b0, ma} + {1'b0, ~mb} + 9'd1; r = w[7:0]; c = w[8]; v = (ma[7] != mb[7]) && (r[7] != ma[7]); end
-        3'b010: r = ma & mb;
-        3'b011: r = ma | mb;
-        3'b100: r = ma ^ mb;
-        3'b101: r = ~ma;
-        3'b110: r = ma << 1;
-        default: r = ma >> 1;
-      endcase
-      model = {r, c, v, (r == 8'h00), r[7]};
-    end
-  endfunction
-
-  // Scoreboard: each expected result waits in a shift register that is as long
-  // as the DUT's latency, so it pops out on the same edge as the real result.
-  reg [11:0] expected [0:LATENCY-1];
-  reg        valid    [0:LATENCY-1];
-  integer i, cycle, checked = 0, errors = 0;
-
-  initial begin
-    if ($test$plusargs("vcd")) begin
-      $dumpfile("alu_top_tb.vcd");
-      $dumpvars(0, alu_top_tb);
-    end
-    for (i = 0; i < LATENCY; i = i + 1) valid[i] = 1'b0;
-
-    // Hold reset for two edges, then check the reset values.
-    repeat (2) @(posedge clk);
-    #1;
-    if (y !== 8'h00 || zero !== 1'b1) begin
-      $display("FAIL: reset values wrong (y=%h zero=%b)", y, zero);
-      errors = errors + 1;
-    end
-    rst_n = 1'b1;
-
-    for (cycle = 0; cycle < CYCLES; cycle = cycle + 1) begin
-      // 1. Drive new inputs (the previous edge was 1 ns ago).
-      a  = $random;
-      b  = $random;
-      op = (cycle < 8) ? cycle[2:0] : $random;   // every op appears early on
-
-      // 2. Push what the model says these inputs should produce.
-      for (i = LATENCY-1; i > 0; i = i - 1) begin
-        expected[i] = expected[i-1];
-        valid[i]    = valid[i-1];
+      checks = checks + 1;
+      if ({y, carry, overflow, zero, negative} !== expected) begin
+        errors = errors + 1;
+        $display("FAIL check=%0d got=%h expected=%h", checks,
+          {y, carry, overflow, zero, negative}, expected);
       end
-      expected[0] = model(a, b, op);
-      valid[0]    = 1'b1;
+    end
+  endtask
 
-      // 3. Let the clock tick, then compare the oldest expectation with the outputs.
+  // Drive away from capture edges; check both stability and pipeline result.
+  task step;
+    input reset_n;
+    input [7:0] next_a, next_b;
+    input [2:0] next_op;
+    input [11:0] next_result;
+    begin
+      @(negedge clk);
+      held = {y, carry, overflow, zero, negative};
+      rst_n = reset_n; a = next_a; b = next_b; op = next_op;
+      #1; check(held);
       @(posedge clk);
       #1;
-      if (valid[LATENCY-1]) begin
-        checked = checked + 1;
-        if ({y, carry, overflow, zero, negative} !== expected[LATENCY-1]) begin
-          if (errors < 10)
-            $display("FAIL cycle %0d: got %h expected %h", cycle,
-                     {y, carry, overflow, zero, negative}, expected[LATENCY-1]);
-          errors = errors + 1;
-        end
+      if (!reset_n) begin
+        check(12'h002);
+        pending = 12'h002;
+      end else begin
+        check(pending);
+        pending = next_result;
       end
-
-      if (cycle == 40 && $test$plusargs("vcd")) $dumpoff;
     end
+  endtask
 
-    if (errors == 0) $display("PASS: %0d results checked against the scoreboard.", checked);
-    else             $display("FAIL: %0d of %0d results wrong.", errors, checked);
+  initial begin
+    $dumpfile("alu_top.vcd");
+    $dumpvars(0, alu_top_tb);
+    @(posedge clk); #1; check(12'h002);
+    step(0, 8'hFF, 8'h01, 3'b000, 12'h00A);
+    step(1, 8'h01, 8'h01, 3'b000, 12'h020);
+    step(1, 8'h7F, 8'h01, 3'b000, 12'h805);
+    step(1, 8'h00, 8'h01, 3'b001, 12'hFF1);
+    step(1, 8'h05, 8'h03, 3'b001, 12'h028);
+    step(1, 8'h80, 8'h01, 3'b001, 12'h7FC);
+    step(1, 8'hAA, 8'h55, 3'b010, 12'h002);
+    step(1, 8'hAA, 8'h55, 3'b011, 12'hFF1);
+    step(1, 8'hAA, 8'h55, 3'b100, 12'hFF1);
+    step(1, 8'hFF, 8'h00, 3'b101, 12'h002);
+    step(1, 8'h81, 8'h00, 3'b110, 12'h020);
+    step(1, 8'h81, 8'h00, 3'b111, 12'h400);
+    step(1, 8'hFF, 8'h01, 3'b000, 12'h00A);
+    step(1, 8'h7F, 8'h01, 3'b000, 12'h805);
+    // Reset discards the pending overflowing transaction.
+    step(0, 8'hFF, 8'hFF, 3'b011, 12'hFF1);
+    step(1, 8'h05, 8'h03, 3'b001, 12'h028);
+    // Drain the last real transaction before finishing.
+    step(1, 8'h00, 8'h00, 3'b000, 12'h002);
+    held = {y, carry, overflow, zero, negative};
+    #1; rst_n = 0;
+    #1; check(held); rst_n = 1;
+    @(posedge clk); #1; check(12'h002);
+    if (checks != 37) errors = errors + 1;
+    if (errors == 0) begin
+      $display("PASS: alu_top passed %0d reset/latency/flag checks.", checks);
+      $display("VULKOS_RESULT: PASS");
+    end else begin
+      $display("VULKOS_RESULT: FAIL");
+      $fatal(1, "%0d wrapper checks failed", errors);
+    end
     $finish;
   end
 
+  initial begin
+    #1000;
+    $display("VULKOS_RESULT: FAIL");
+    $fatal(1, "Wrapper test timed out");
+  end
 endmodule

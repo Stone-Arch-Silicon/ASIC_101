@@ -14,7 +14,7 @@ Real silicon cannot distribute a clock instantaneously.
 
 The clock is an electrical signal traveling through physical wires and buffers.
 
-**Clock Tree Synthesis (CTS)** builds that physical network.
+**Clock Tree Synthesis (CTS)** builds that physical network. It distributes an existing clock; it does not create an oscillator. The source is the clock reference/port, the root is the tree entry, and sinks are receiving clock pins. Clock-to-Q is the delay from a flip-flop clock pin to its data output, distinct from clock-network latency.
 
 ## 1. Why clocks are special
 
@@ -69,7 +69,16 @@ FF2 clock arrives at 2.24 ns
 skew = 0.14 ns
 ```
 
-The sign and effect depend on the timing relationship being analyzed.
+Define skew as capture-clock arrival minus launch-clock arrival: 2.24 - 2.10 = +0.14 ns. With the same edge relationship, positive capture skew gives data more time for setup but makes hold harder.
+
+Illustrative numbers, ignoring uncertainty:
+
+| Check | Calculation | Slack |
+| --- | --- | --- |
+| Setup, period 1 ns | Arrival = 2.10 + 0.10 clk-to-Q + 0.60 data = 2.80; required = 2.24 + 1.00 - 0.08 setup = 3.16 | required - arrival = +0.36 ns |
+| Hold, same nominal edge | Earliest arrival = 2.10 + 0.04 clk-to-Q + 0.08 data = 2.22; required = 2.24 + 0.06 hold = 2.30 | arrival - required = -0.08 ns |
+
+With zero skew these would be +0.22 ns setup and +0.06 ns hold. One clock change improved setup while turning hold into a violation. Real analysis includes propagated clocks, uncertainty, corners, and other corrections.
 
 The key idea is that clocks are not physically simultaneous everywhere.
 
@@ -136,31 +145,15 @@ or:
 too fast for hold
 ```
 
-## 7. Find the CTS stage
+## 7. Find CTS evidence
 
-Run:
+Open the selected run's stage logs and locate clock tree synthesis and clock/timing repair. Look for clock-buffer counts, sink counts, and clock latency/skew reports if exposed. Record the exact stage and units. An absent report is NOT EXPOSED, not zero skew.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+## 8. Inspect the native clock network
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'cts|clock'
-```
+In **2D interactive layout**, use the **Things to look at** clock-tree option when offered. Alternatively find clk, select it, and inspect the driver/sinks. A single highlighted clk net may stop at the first inserted buffer: each buffer output is another net. Trace those branches or use the dedicated tree view before claiming to have highlighted the whole clock tree.
 
-## 8. Inspect the clock network
-
-Open OpenROAD:
-
-```bash
-librelane --last-run --flow OpenInOpenROAD config.json
-```
-
-Try to select or highlight the `clk` net.
-
-Depending on the GUI and version, you may be able to trace the buffered clock tree visually.
-
-Look for repeated clock-buffer structures feeding sequential elements.
+The 3D viewer shows geometry but may not expose logical clock connectivity. If your run has no tree inspector, record the limitation and explain source → buffers/wires → clock-pin sinks using this lesson's model.
 
 ## 9. Compare cell types before and after CTS
 
@@ -172,7 +165,7 @@ This is a useful lesson:
 synthesis cell count ≠ final physical cell count
 ```
 
-Physical implementation modifies the netlist for physical reasons.
+Physical implementation modifies the netlist for physical reasons. Compare before/after CTS only if both artifact inventories are exposed, using identical count scope. Otherwise record final clock-buffer evidence and mark the before/after delta unavailable; do not subtract unrelated synthesis and final totals and call every difference a CTS cell.
 
 ## 10. Why a balanced tree is not perfectly balanced
 
@@ -232,8 +225,8 @@ Answer:
 - [ ] you can define clock skew
 - [ ] you understand setup vs hold at an intuitive level
 - [ ] you found the CTS stage
-- [ ] you inspected the clock network
-- [ ] you saved CTS evidence
+- [ ] you inspected available clock connectivity or explained the missing view
+- [ ] you saved CTS evidence with stage, scope, and unavailable fields
 
 ## References
 

@@ -39,7 +39,9 @@ VDD / VPWR
 ground / VGND
 ```
 
-A power network must deliver current to every active cell while keeping the supply voltage acceptably stable.
+A power network must deliver current to every active cell while keeping the supply voltage acceptably stable. VGND is a physical supply return, not the same concept as assigning a logic signal `1'b0`.
+
+SKY130 standard cells expose supply pins such as VPWR/VGND and body connections. The physical flow connects them through library/global-connection and PDN configuration. That is why no power port appears in our behavioral ALU RTL. Inspect the actual net names and resolved power configuration; do not assume every template uses identical names.
 
 ## 2. The hierarchy of a power network
 
@@ -71,7 +73,7 @@ V = I × R
 
 If too much current flows through a resistive supply path, the local supply voltage can fall.
 
-This is called **IR drop**.
+This is called **IR drop**: ΔV = I × R. For an illustrative 10 mA path through 2 Ω, ΔV = 0.01 × 2 = 0.02 V. A 1.80 V source would deliver 1.78 V at the load in this simplified DC model. This is not a measured ALU result.
 
 A logic gate expecting a nominal supply may become slower or unreliable if its local supply is too low.
 
@@ -106,35 +108,15 @@ rails
 straps
 ```
 
-## 6. Find the PDN stage
+## 6. Find PDN evidence
 
-Run:
+In the selected run's stage list/logs, locate power-grid generation and any IR-drop analysis. PDN generation occurs early, before ordinary signal routing is complete. Record whether the analysis actually ran and which reports are exposed; do not type shell searches into Terminal.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+## 7. Inspect the native power view
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'pdn|power|irdrop'
-```
+Open the run's **2D interactive layout** or available GDS viewer. Enable **Power grid** in the layer controls; it may be hidden initially. Toggle metal layers and zoom from long straps into cell rows. Click shapes when connectivity inspection is supported and confirm the supply net name instead of identifying power solely by appearance.
 
-PDN generation normally occurs early in physical design, before ordinary signal routing is complete.
-
-## 7. Inspect the power network visually
-
-Open OpenROAD:
-
-```bash
-librelane --last-run --flow OpenInOpenROAD config.json
-```
-
-Use the display controls to hide or show routing layers.
-
-Try to identify long, regular structures that belong to the power grid.
-
-Then zoom into the standard-cell rows and look for the local rails feeding cells.
-
-The visual goal is to understand that power is a **distributed physical network**, not an abstract constant.
+A 3D view helps with geometry; a native 2D net inspector provides stronger connectivity evidence. If your run lacks either feature, label the screenshot's limits. A final-state PDN screenshot is not an intermediate-stage snapshot.
 
 ## 8. Do not confuse power straps with signal routing
 
@@ -187,7 +169,7 @@ board/package delivery
 process corner
 ```
 
-The lesson is to know what the analysis is trying to answer.
+The lesson is to know what the analysis is trying to answer. If current/activity, supply-source placement, or package assumptions are not exposed, record UNKNOWN for those assumptions. If no report exists, use NOT EXPOSED (or NOT RUN if execution was disabled). Do not infer zero IR drop from an absent report or attractive power grid.
 
 ## 11. Why power cannot be judged from the RTL alone
 
@@ -238,8 +220,8 @@ Answer:
 - [ ] you know what IR drop means
 - [ ] you know what electromigration means at a high level
 - [ ] you found the PDN-related flow stage
-- [ ] you visually inspected the power grid
-- [ ] you saved a PDN screenshot and notes
+- [ ] you inspected the native power grid, or recorded the missing view
+- [ ] you saved available PDN evidence and recorded analysis assumptions/limitations
 
 ## References
 

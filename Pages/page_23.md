@@ -23,7 +23,7 @@ Human-authored behavioral/structural design source.
 Example:
 
 ```text
-rtl/alu_top.v
+src/alu_top.v
 ```
 
 This is your primary design source of truth.
@@ -32,7 +32,7 @@ This is your primary design source of truth.
 
 Describes connectivity between instantiated cells instead of high-level behavioral RTL.
 
-A physical/power-aware netlist may include explicit supply connections.
+A physical/power-aware netlist may include explicit supply connections. Both source RTL and netlists can end in `.v`; inspect provenance and contents rather than classifying by extension alone.
 
 ### SDC — `.sdc`
 
@@ -110,7 +110,7 @@ Can represent timing delays for back-annotated timing simulation or other downst
 
 Electrical/transistor-level netlist representation.
 
-Useful for circuit-level verification or downstream electrical analysis depending on the view.
+Useful for circuit-level verification or downstream electrical analysis depending on the view. SDF and SPICE are recognition topics here; the browser course does not require producing or simulating them when the platform does not expose them.
 
 ### GDSII — `.gds`
 
@@ -157,40 +157,11 @@ A routed DEF can describe where cells and routes are, while GDS represents the d
 
 They describe related physical reality in different ways.
 
-## 4. Inspect the final view directory
+## 4. Inventory actual Outputs
 
-Run:
+Select the saved ALU run and expand Outputs. Make a manifest with artifact name, format, stage, purpose, and whether it was downloaded. Hosted exports may be only a subset of the underlying LibreLane run. An observed count such as 37 visible artifacts is not a guaranteed complete inventory.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
-
-tree -L 2 "$RUN/final"
-```
-
-If `tree` is not installed:
-
-```bash
-find "$RUN/final" -maxdepth 2 -type f | sort
-```
-
-LibreLane's final directory commonly organizes views into directories such as:
-
-```text
-def/
-gds/
-lef/
-lib/
-nl/
-odb/
-pnl/
-sdc/
-sdf/
-spef/
-spice/
-```
-
-The exact set can vary.
+Do not require every format listed above. Use NOT EXPOSED for missing views and NOT RUN for a disabled producing stage. No shell `tree` or `find` is required.
 
 ## 5. The run directory is a time machine
 
@@ -226,75 +197,36 @@ You can ask:
 At what stage did the problem first appear?
 ```
 
-## 6. Build a stage inventory
+## 6. Build a stage inventory manually
 
-Create:
+From the run's stage list/logs record the chronological sequence: synthesis, pre-route timing, floorplan, PDN, placement, CTS, routing, extraction, post-route timing, physical checks, and stream-out. Use the actual names, status, and associated outputs.
 
-```bash
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | sort \
-  > ../reports/run_stage_inventory.txt
-```
+A stage can execute without exposing its intermediate database. Keep **execution evidence** separate from **artifact availability**. Save the inventory outside Inputs with the run ID.
 
-Open the file and annotate major stages in your own notes.
+## 7. Intermediate database inspection is optional
 
-For example:
+If floorplan, placement/CTS, and routed ODB/DEF snapshots are exposed and viewable, inspect those three states. Preserve their exact filenames and stage provenance.
 
-```text
-synthesis
-pre-PNR timing
-floorplan
-PDN
-placement
-CTS
-routing
-RC extraction
-post-route timing
-DRC/LVS
-GDS generation
-```
+If Vulkos exposes only final geometry, do not manufacture intermediate views by toggling final layers. ODB is an OpenROAD database, but its existence does not guarantee a native browser viewer. Optional desktop inspection can extend this exercise; it is not a completion requirement.
 
-## 7. Find every ODB state
+## 8. Build an honest visual or evidence timeline
 
-Run:
+| Stage | Preferred evidence | Browser fallback |
+| --- | --- | --- |
+| Floorplan | Actual floorplan-stage view | Configured coordinates and floorplan log; final geometry labeled final |
+| PDN | Actual PDN-stage view | Final power-grid view with its net names |
+| Placement | Actual placed-stage view | Final cell locations labeled final |
+| CTS | Clock-tree view/report | Clock-net/buffer evidence and Page 18 explanation |
+| Routing | Routed-stage view/report | Final routed geometry and route log |
+| Final GDS | Final native GDS view | Preserved GDS artifact; viewer NOT EXPOSED |
 
-```bash
-find "$RUN" -type f -name '*.odb' | sort \
-  > ../reports/odb_states.txt
-```
+Arrange available evidence in flow order and caption each with its actual run/stage. Six differently colored views of final GDS are **six final views**, not six chronological stages. When a view is absent, include the stage explanation and its availability status.
 
-This shows how many physical checkpoints the flow created.
-
-You do not need to open every one.
-
-Open at least three representing clearly different stages, for example:
-
-```text
-floorplan-ish state
-placement/CTS-ish state
-final routed state
-```
-
-## 8. Create a visual progression
-
-Save screenshots with names that tell a story:
-
-```text
-screenshots/01_floorplan.png
-screenshots/02_pdn.png
-screenshots/03_placement.png
-screenshots/04_clock_tree.png
-screenshots/05_routing.png
-screenshots/06_final_gds.png
-```
-
-Then place them in chronological order in your final README/report.
-
-This transforms the course from a pile of reports into a visual explanation of how a chip is constructed.
+Save screenshots outside Inputs. Use browser/OS screenshot capture; do not assume an in-app export button exists.
 
 ## 9. Do not infer electrical meaning from GUI color alone
 
-KLayout and OpenROAD assign colors to layers for visualization.
+Native Vulkos viewers and desktop layout tools assign colors to layers for visualization.
 
 A bright red shape is not “high voltage” because it is red.
 
@@ -362,8 +294,8 @@ That mental model is more useful than memorizing extensions.
 - [ ] you understand LEF vs GDS
 - [ ] you understand DEF/ODB vs RTL/netlist
 - [ ] you created a stage inventory
-- [ ] you found multiple ODB checkpoints
-- [ ] you created a visual progression of the design
+- [ ] you inventoried any exposed ODB/DEF checkpoints and recorded missing views
+- [ ] you created a correctly labeled visual/evidence timeline
 - [ ] you created a file-format cheat sheet
 
 ## References

@@ -69,7 +69,7 @@ Imagine a layout where two signals accidentally short together.
 
 The geometry could theoretically satisfy local width/spacing rules yet still implement the wrong circuit.
 
-LVS checks electrical connectivity, not merely geometric legality.
+LVS checks electrical connectivity, not merely geometric legality. A matching layout can still implement incorrect RTL: LVS compares against its reference netlist, so it does not replace the functional tests from Page 9.
 
 ## 5. DRC-clean does not imply LVS-clean
 
@@ -117,50 +117,31 @@ That means the silicon geometry may be legal and electrically connected correctl
 
 Signoff is multi-dimensional.
 
-## 9. Find verification stages
+## 9. Establish which checks actually ran
 
-Run:
+Inspect root config, resolved run configuration, and stage logs for each checker. In the audit template, `RUN_KLAYOUT_DRC=0` and `RUN_KLAYOUT_XOR=0` disabled those two checks. Record **NOT RUN** for those tools, even when the flow reports completion.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+A different tool may run DRC; name it separately with its rule deck and report. A general “LVS OK” badge is a summary with limited detail, not proof that every other check ran. Preserve the original label and the detailed report when exposed.
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'drc|lvs|netgen|magic|klayout|antenna|xor|checker'
-```
+## 10. Separate initial, repaired, and final counts
 
-Different releases may use different step names or multiple implementations of similar checks.
+Use the log/report viewer's search for violation, mismatch, error, fail, or unmatched. Read surrounding text and stage names.
 
-## 10. Search for violations and failures
+Illustrative progression: routing detects 12 violations, repair removes 10, a later iteration removes 2, and the final checker reports 0. The historical 12 is not a final failure; “repaired 12” without a final check is not proof of zero remaining. Preserve the final report and scope.
 
-Useful generic searches include:
+Similarly, an error word in a tool diagnostic can differ from a failed check. Record the actual final status, not a keyword count.
 
-```bash
-grep -Rni --include='*.rpt' --include='*.log' \
-  -E 'violation|violations|error|mismatch|fail|unmatched' "$RUN" \
-  | head -200
-```
+## 11. Use explicit status categories
 
-Do not treat every line containing the word `error` as a fatal signoff failure without context.
+| Status | Meaning |
+| --- | --- |
+| PASS | The named check ran and its available result satisfies the stated criterion. |
+| FAIL | The named check ran and reported an unresolved violation/mismatch. |
+| NOT RUN | Configuration or stage evidence establishes it was disabled/skipped. |
+| NOT EXPOSED | The platform does not expose enough result evidence to establish the outcome. |
+| UNKNOWN | Conflicting, ambiguous, or incomplete information still needs investigation. |
 
-EDA reports can mention counts, historical messages, or tool diagnostics.
-
-Read the surrounding report.
-
-## 11. Inspect final metrics for signoff indicators
-
-Use the `metrics.json` exploration script from Page 21 and search keys containing:
-
-```text
-drc
-lvs
-antenna
-xor
-viol
-error
-```
-
-Record what the actual flow reports.
+Report check name, tool/deck, run, stage, count or exact status label, artifact, and limits. Never equate missing evidence with zero violations.
 
 ## 12. What should you do if a check fails?
 
@@ -219,6 +200,8 @@ I/O voltage domains
 foundry/shuttle-specific checks
 ```
 
+The ALU macro sits inside a larger chip/harness that supplies clock/reset, power, I/O adaptation and pad/ESD structures; package connections then link that chip to a board. Macro pins are not package pins. Each integration level adds requirements.
+
 ASIC 101 is teaching the RTL-to-hardened-macro flow.
 
 That is already a major milestone.
@@ -240,17 +223,19 @@ with:
 
 | Check | Status | Evidence/report | Notes |
 |---|---|---|---|
-| RTL exhaustive verification | PASS/FAIL | | |
-| Setup timing | PASS/FAIL | | |
-| Hold timing | PASS/FAIL | | |
-| Detailed-routing violations | PASS/FAIL | | |
-| DRC | PASS/FAIL | | |
-| LVS | PASS/FAIL | | |
-| Antenna | PASS/FAIL | | |
-| Other flow checks | PASS/FAIL | | |
+| RTL core and wrapper verification | | | exact source snapshot |
+| Setup timing | | | |
+| Hold timing | | | |
+| Detailed-routing violations | | | |
+| DRC | | | |
+| LVS | | | |
+| Antenna | | | |
+| KLayout DRC | | | enabled/disabled; deck |
+| KLayout XOR | | | enabled/disabled |
+| Other flow checks | | | |
 ```
 
-If you cannot establish a status, write:
+Use the five status categories above. If evidence is ambiguous, write:
 
 ```text
 UNKNOWN — needs investigation

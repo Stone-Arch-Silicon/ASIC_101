@@ -81,13 +81,11 @@ c[i+1] = g[i] OR (p[i] AND c[i])
 
 Instead of implementing every carry as a strictly serial full-adder chain, lookahead expands carry conditions so logic can evaluate more of the dependency in parallel.
 
+Substitute c1 = g0 OR p0·cin into c2 = g1 OR p1·c1: c2 = g1 OR p1·g0 OR p1·p0·cin. Repeating substitution yields the expanded c3 and c4 equations below. These are Boolean expansions, so the carries can be evaluated through parallel gate networks; the high four-bit block still depends on the low block's carry.
+
 For ASIC 101, use two 4-bit lookahead blocks.
 
-Create a separate variant file, for example:
-
-```text
-rtl_variants/cla/adder8.v
-```
+Save the ripple snapshot outside active Inputs. For the CLA experiment, replace the contents of the single active `src/adder8.v` with the following complete file. Do not leave another adder8 definition in the project.
 
 with:
 
@@ -165,13 +163,9 @@ compute upper result assuming carry-in = 1
 when real carry arrives, select the correct result
 ```
 
-That duplicates some arithmetic hardware.
+Before synthesis, this structure contains three four-bit adders (12 full-adder stages) plus selection muxes, versus eight stages for an eight-bit ripple adder. The upper sums are calculated while the real lower carry is still traveling. When it arrives, only selection remains. Synthesis can optimize this structure, so these are architectural counts, not promised mapped cell counts.
 
-Create:
-
-```text
-rtl_variants/carry_select/adder8.v
-```
+For the carry-select experiment, replace the same active `src/adder8.v` after saving the previous variant snapshot.
 
 One simple implementation is:
 
@@ -248,7 +242,7 @@ endmodule
 
 Before physical implementation, every architecture must pass the **same functional testbench**.
 
-That means the exhaustive ALU test from Page 9 should pass unchanged.
+Run the Page 7 adder test and all three Page 9 core/directed/wrapper tests unchanged. Expect 131,072 adder vectors, 524,288 core vectors, six directed cases and 37 wrapper checks for each architecture. Keep one testbench active for Icarus or select it explicitly under Verilator.
 
 Do not create special expected values for one architecture.
 
@@ -259,93 +253,31 @@ same function
 three implementations
 ```
 
-## 6. Organize the experiment cleanly
+## 6. Keep one active adder
 
-Create:
+The simplest browser workflow reuses one project and replaces only `src/adder8.v`. Before each replacement, save that variant's exact source, root config, test summaries, run ID, and outputs outside Inputs in ripple/CLA/carry-select evidence folders.
 
-```text
-asic_101/
-├── rtl/
-│   ├── adder8.v              # baseline ripple version
-│   ├── alu_core.v
-│   └── alu_top.v
-├── rtl_variants/
-│   ├── ripple/
-│   │   └── adder8.v
-│   ├── cla/
-│   │   └── adder8.v
-│   └── carry_select/
-│       └── adder8.v
-└── asic_variants/
-    ├── ripple/
-    ├── cla/
-    └── carry_select/
-```
+Alternatively create three separate projects from the same template and copy identical core/wrapper/config files into each. In every project use `src/adder8.v` as the sole adder definition. Do not keep inactive variant modules in Inputs and rely on folder names or extensions to exclude them.
 
-Copy your baseline ripple adder into:
+## 7. Preserve the root configuration
 
-```text
-rtl_variants/ripple/adder8.v
-```
-
-## 7. Give each variant its own LibreLane configuration
-
-The easiest reproducible approach is one design directory per variant.
-
-For example:
-
-```text
-asic_variants/ripple/config.json
-asic_variants/cla/config.json
-asic_variants/carry_select/config.json
-```
-
-Each should keep the same settings.
-
-Only the path to `adder8.v` changes.
-
-For the CLA version, for example:
+Each run uses the same root `config.json` from Page 13, including inherited template fields and nested overrides. The physical source list stays:
 
 ```json
-{
-  "DESIGN_NAME": "alu_top",
-
-  "VERILOG_FILES": [
-    "dir::../../rtl_variants/cla/adder8.v",
-    "dir::../../rtl/alu_core.v",
-    "dir::../../rtl/alu_top.v"
-  ],
-
-  "CLOCK_PORT": "clk",
-  "CLOCK_PERIOD": 10.0,
-
-  "PDK": "sky130A",
-  "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
-
-  "FP_SIZING": "absolute",
-  "DIE_AREA": [0, 0, 150, 150],
-  "CORE_AREA": [10, 10, 140, 140],
-
-  "FP_CORE_UTIL": 35,
-  "PL_TARGET_DENSITY_PCT": 45
-}
+"VERILOG_FILES": [
+  "dir::src/adder8.v",
+  "dir::src/alu_core.v",
+  "dir::src/alu_top.v"
+]
 ```
 
-## 8. Run all three under the same environment
+This is a fragment of the existing root config, not a standalone JSON file. Do not use desktop `../../` paths or put multiple variant configs under Inputs and assume the runner selects one automatically. Save a full configuration snapshot for every run.
 
-Inside the same Nix shell and without changing tool versions:
+## 8. Run the same hosted flow
 
-```bash
-librelane ~/asic_101/asic_variants/ripple/config.json
-librelane ~/asic_101/asic_variants/cla/config.json
-librelane ~/asic_101/asic_variants/carry_select/config.json
-```
+After verification, choose **Tools → LibreLane → Run LibreLane** for each variant. Keep the PDK/library, clock, floorplan, density, flow/check switches, and all exposed tool versions identical. Run the comparison close together and record available environment metadata; hosted upgrades may prevent exact version pinning. Treat an unexposed or changed version as a comparison limitation.
 
-If one fails, record the failure.
-
-Do not secretly change only that variant's density or floorplan and then call the comparison fair.
-
-If a common setting must change for routability, rerun **all three** with that same changed setting.
+If one fails, record it. Do not change only that variant's settings and call the comparison controlled. If a common setting must change, rerun all three under that setting. Check quota before optional reruns.
 
 ## 9. Build the comparison table
 
@@ -374,7 +306,7 @@ with:
 | Final flow status | | | |
 ```
 
-Use the actual metrics available in your LibreLane version.
+For every column add run ID, source/config snapshot, stage, corner, units and count scope. The minimum comparison includes the verification results, actual flow status, common constraints, available final timing, available area/count, and explicit physical-check statuses. Use NOT EXPOSED/NOT RUN/UNKNOWN for missing fields. Do not copy synthesis-only area into one column and final area into another.
 
 ## 10. Do not assume the textbook winner
 
@@ -424,7 +356,7 @@ Then ask:
 Did changing the adder actually change the critical path?
 ```
 
-It may not.
+It may not. If detailed path reports are unavailable, record that and restrict the conclusion to observed summary differences. A plausible carry-chain explanation is a hypothesis, not measured evidence.
 
 Perhaps the output mux or another part of the ALU dominates.
 
@@ -479,7 +411,7 @@ Do not finish with:
 CLA got 0.7 ns better slack.
 ```
 
-Explain what physically changed.
+Explain what the evidence supports. If only aggregate metrics are available, state the measured difference and the limits; do not invent cell/wire causality.
 
 A strong conclusion discusses evidence such as:
 
@@ -498,11 +430,11 @@ routing
 
 - [ ] all three adders implement the same interface
 - [ ] all three pass the same functional verification
-- [ ] all three use the same PDK/library/tool environment
+- [ ] PDK/library and available tool versions match, or environment limits are disclosed
 - [ ] all three use the same clock and physical constraints
 - [ ] you collected comparable PPA and signoff metrics
-- [ ] you inspected the critical path for all three
-- [ ] you wrote a physical explanation, not only a numeric ranking
+- [ ] you inspected exposed paths, or limited conclusions to available metrics
+- [ ] you separated observed evidence from architectural hypotheses
 - [ ] any extra clock/floorplan experiment was applied fairly to every design
 
 ## References

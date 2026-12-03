@@ -19,22 +19,7 @@ Your configuration used:
 "CORE_AREA": [10, 10, 140, 140]
 ```
 
-Conceptually:
-
-```text
-+---------------------------------------+
-|                  DIE                  |
-|                                       |
-|    +-----------------------------+    |
-|    |            CORE             |    |
-|    |                             |    |
-|    |  standard-cell rows live    |    |
-|    |  inside this region         |    |
-|    |                             |    |
-|    +-----------------------------+    |
-|                                       |
-+---------------------------------------+
-```
+The coordinate arrays specify lower-left and upper-right corners, in µm. The die spans 0–150 on both axes (150 × 150 µm). The core spans 10–140 (130 × 130 µm), leaving a nominal 10 µm margin on each side.
 
 The **die** is the outer physical boundary of this hardened block.
 
@@ -84,7 +69,7 @@ Physical design uses special cells too.
 
 ### Tap cells
 
-Tap cells provide well/substrate connections needed to keep transistor bodies properly tied to power rails.
+Tap cells provide well/substrate connections needed to keep transistor bodies properly tied to power rails. A well or substrate is semiconductor material forming a transistor body; its potential must be controlled even though it is not a logic input.
 
 ### Endcap cells
 
@@ -94,65 +79,21 @@ These are examples of **physical-only cells**.
 
 They exist because silicon is physical, not because your Boolean equations requested them.
 
-## 6. Find the floorplan stage
+## 6. Locate floorplan evidence
 
-From the ASIC directory:
+Select your Page 13 run. In its stage list/logs look for floorplan initialization, I/O placement, and tap/endcap insertion. Record stage names actually present. Outputs may not expose intermediate databases or screenshots; absence is a visibility limitation, not evidence that floorplanning was skipped.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+## 7. Inspect geometry in Vulkos
 
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'floorplan|tap|endcap|io'
-```
+Open **Inspect → 2D interactive layout**, or the available 3D GDS viewer. Use fit, pan, and zoom to examine the block boundary, cells, and I/O pin shapes. Record whether you are viewing final GDS or a real floorplan-stage artifact.
 
-You may see several stages because floorplanning is more than one operation.
+The configured rectangle is a target. Reported boundaries/rows may be aligned to legal manufacturing grids; compare coordinates and units instead of declaring a discrepancy from a rounded screenshot. Do not infer an exact core boundary if the viewer does not expose it.
 
-## 7. Inspect the design in OpenROAD
+## 8. Intermediate views are conditional
 
-Open the final design:
+If Outputs contains a floorplan DEF/ODB or stage screenshot and Vulkos can display it, inspect that stage. If no native viewer is available for an ODB, preserve the artifact and mark its visualization NOT EXPOSED. A desktop OpenROAD session is optional.
 
-```bash
-librelane --last-run --flow OpenInOpenROAD config.json
-```
-
-Even though this opens the final state, it is useful for learning the floorplan geometry.
-
-In the GUI, locate:
-
-```text
-die boundary
-core boundary
-standard-cell rows
-input/output pins
-placed cells
-```
-
-Use zoom aggressively.
-
-A tiny design inside a 150 µm square may initially look sparse.
-
-## 8. Find an intermediate OpenROAD database
-
-The run is a history of the design.
-
-Find OpenROAD database files:
-
-```bash
-find "$RUN" -type f -name '*.odb' | sort
-```
-
-Look for an `.odb` produced around the floorplanning stage.
-
-You can often open a specific database directly with:
-
-```bash
-openroad -gui <PATH_TO_ODB>
-```
-
-If a particular database also requires libraries or setup scripts, use LibreLane's generated commands or open the closest state using the documented flow mechanisms.
-
-The important habit is to learn that **intermediate states are inspectable**.
+When only final layout is available, capture **final layout showing floorplan geometry**, not “floorplan stage.” Hiding routing in final GDS does not reconstruct the earlier state. You can still explain rows, legal sites, die/core geometry, and whitespace from this lesson.
 
 ## 9. What does utilization mean geometrically?
 
@@ -231,11 +172,7 @@ rows
 some visible cells/pins
 ```
 
-as:
-
-```text
-screenshots/floorplan.png
-```
+outside Inputs, with a filename such as `floorplan_geometry_final.png` when the source is final GDS. Include run ID, stage and visible limitations in the caption. If rows or core outlines are not exposed, say so; do not label guessed features.
 
 Then create:
 
@@ -258,8 +195,8 @@ and answer:
 - [ ] you know what tap and endcap cells are for
 - [ ] you understand utilization conceptually
 - [ ] you found floorplan-related steps in the run
-- [ ] you inspected the physical boundaries in OpenROAD
-- [ ] you saved a floorplan screenshot and notes
+- [ ] you inspected the available native layout geometry or documented the unavailable view
+- [ ] you saved a correctly labeled screenshot (when exposed) and floorplan notes
 
 ## References
 
