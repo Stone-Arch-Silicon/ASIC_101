@@ -40,6 +40,8 @@ sum bit   = 0
 carry bit = 1
 ```
 
+A **half adder** adds two bits without a carry input: `sum = a ^ b`, `carry = a & b`. It cannot by itself consume a carry from a previous bit.
+
 ## 2. Full adder
 
 When adding multi-bit numbers, each bit may also receive a carry from the previous bit.
@@ -67,6 +69,8 @@ sum  = a XOR b XOR cin
 cout = (a AND b) OR (a AND cin) OR (b AND cin)
 ```
 
+The carry equation is a majority vote: cout is 1 when at least two of a, b, cin are 1. Their sum is then 2 or 3, which needs a carry.
+
 ## 3. Ripple-carry addition
 
 To add 8-bit numbers, connect eight full-adder stages.
@@ -83,10 +87,10 @@ It is not always the fastest possible adder, but it is an excellent first archit
 
 ## 4. Create `adder8`
 
-Create:
+Create a blank `ASIC 101 ALU` project, then **File → New file**:
 
 ```text
-rtl/adder8.v
+src/adder8.v
 ```
 
 with:
@@ -128,7 +132,9 @@ a + b
 
 inside the design.
 
-We are explicitly describing the full-adder structure.
+We are explicitly describing the full-adder structure. `generate for` creates eight simultaneous hardware stages during elaboration; it does not run one stage eight times. Testbench loops instead apply cases sequentially in simulation.
+
+`c[8:0]` has nine bits: input c[0], seven internal carry boundaries, and output c[8]. Eight stages need nine boundary signals.
 
 ## 5. Trace one example
 
@@ -216,33 +222,18 @@ Then connect:
 cin = sub
 ```
 
-One control bit gives us both ADD and SUB.
+One control bit gives us both ADD and SUB. `{8{sub}}` replicates the one-bit sub eight times; `{1'b0, a}` concatenates a zero and an eight-bit bus to make nine bits. `{cout, sum}` is also nine bits. Explicit extension prevents losing carry before comparison.
 
 ## 7. Carry-out during subtraction
 
-When subtraction is implemented as:
+For unsigned eight-bit a and b, a + (~b) + 1 equals a - b + 256 when the complement is limited to eight bits. The ninth bit is **1 exactly when a ≥ b**, meaning no borrow.
 
-```text
-a + (~b) + 1
-```
+| Subtraction | Nine-bit adder calculation | y | carry / borrow |
+| --- | --- | --- | --- |
+| 5 - 3 | 005 + 0FC + 001 = 102 hex | 02 | carry=1, no borrow |
+| 0 - 1 | 000 + 0FE + 001 = 0FF hex | FF | carry=0, borrow |
 
-the carry-out has a convention that sometimes surprises beginners.
-
-For this implementation:
-
-```text
-carry = 1
-```
-
-generally corresponds to:
-
-```text
-no borrow
-```
-
-Do not assume “carry” and “borrow” are identical concepts.
-
-The meaning of a status flag must be defined by the interface specification.
+Our carry flag reports adder carry-out. A processor specifying a borrow flag would invert it for SUB. Always read the interface convention.
 
 ## 8. Signed overflow
 
@@ -281,14 +272,14 @@ For subtraction:
 overflow_sub = (a[7] ^ b[7]) & (sum[7] ^ a[7]);
 ```
 
-You will use these expressions in the ALU.
+You will use these expressions in the ALU. For SUB, opposite input signs can overflow: `8'h80 - 8'h01` means -128 - 1 = -129, outside the signed range; it wraps to 7F, so overflow=1. In 5 - 3, result 2 fits, so overflow=0 even though carry=1.
 
 ## 9. Exhaustively test the adder
 
 Create:
 
 ```text
-sim/adder8_tb.v
+tb/adder8_tb.v
 ```
 
 with:
@@ -349,10 +340,13 @@ module adder8_tb;
       end
     end
 
-    if (errors == 0)
-      $display("PASS: all adder input combinations passed.");
-    else
-      $display("FAIL: %0d adder cases failed.", errors);
+    if (errors == 0) begin
+      $display("PASS: all 131072 adder input combinations passed.");
+      $display("VULKOS_RESULT: PASS");
+    end else begin
+      $display("VULKOS_RESULT: FAIL");
+      $fatal(1, "%0d adder cases failed", errors);
+    end
 
     $finish;
   end
@@ -360,25 +354,7 @@ module adder8_tb;
 endmodule
 ```
 
-Compile and run:
-
-```bash
-iverilog \
-  -g2012 \
-  -Wall \
-  -s adder8_tb \
-  -o build/adder8_tb.vvp \
-  rtl/adder8.v \
-  sim/adder8_tb.v
-
-vvp build/adder8_tb.vvp
-```
-
-You want:
-
-```text
-PASS: all adder input combinations passed.
-```
+Choose **Tools → Icarus Verilog → Check**, then **Simulate**, with only `adder8_tb` as a testbench. Or select `adder8_tb` with Verilator. Expect `PASS: all 131072 adder input combinations passed.` and `VULKOS_RESULT: PASS`.
 
 There are:
 
@@ -388,7 +364,7 @@ There are:
 
 possible combinations of `a`, `b`, and `cin`.
 
-This testbench checks all of them.
+This testbench checks all of them. It advances 131,072 ns of simulated time; wall-clock time depends on the simulator. There is deliberately no waveform dump. Only the first 20 failures are printed, but every mismatch is counted. A timeout or missing final marker is not a pass. Save the source and summary log before moving to the next testbench.
 
 ## Before continuing
 

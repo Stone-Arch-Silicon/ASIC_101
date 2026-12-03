@@ -8,16 +8,10 @@ You will create and compile your first RTL module.
 
 ## 1. Create the file
 
-From the course root:
-
-```bash
-cd ~/asic_101
-```
-
-Create:
+In the blank `ASIC 101 logic` project from Page 2, choose **File → New file** and enter the full path:
 
 ```text
-rtl/logic_demo.v
+src/logic_demo.v
 ```
 
 Put this inside:
@@ -45,7 +39,9 @@ module logic_demo (
 endmodule
 ```
 
-Save the file.
+Wait for autosave, switch to another file and reopen this one to check that the text is preserved.
+
+Commas separate ports inside the parentheses; the final port has no trailing comma. `);` ends the module header, each `assign` statement ends with `;`, and `endmodule` ends the module. Later snippets explain parts of this complete file; do not paste them as additional modules.
 
 ## 2. Understand the module
 
@@ -93,7 +89,7 @@ assign y_and = a & b;
 
 means that `y_and` is continuously driven by combinational logic.
 
-If `a` or `b` changes, the logical value of `y_and` changes accordingly.
+If `a` or `b` changes, the logical value of `y_and` changes accordingly. In this RTL simulation the gate has no modeled physical delay. Real silicon takes a finite propagation time, determined later from cells and wires.
 
 These lines all describe hardware that conceptually exists at the same time:
 
@@ -129,34 +125,9 @@ A mux is a hardware selector.
 
 ## 5. Compile the module
 
-Run:
+Choose **Tools → Icarus Verilog → Check**. Read the compiler output in the Terminal/log panel. This panel displays output; it is not an interactive shell. You do not type `iverilog` there and do not need a downloadable `.vvp` file.
 
-```bash
-mkdir -p build
-
-iverilog \
-  -g2012 \
-  -Wall \
-  -s logic_demo \
-  -o build/logic_demo.vvp \
-  rtl/logic_demo.v
-```
-
-If everything is correct, the command may print nothing.
-
-That is good.
-
-The compiler created:
-
-```text
-build/logic_demo.vvp
-```
-
-At this point we have only checked that the module compiles.
-
-We have not tested whether its behavior is correct.
-
-That is the job of a testbench.
+A successful check means syntax and elaboration succeeded. It does not check the truth table. Page 5 adds the testbench and uses **Tools → Icarus Verilog → Simulate**.
 
 ## 6. Make an intentional syntax error
 
@@ -174,11 +145,11 @@ to something invalid, for example:
 assign y_and = a & ;
 ```
 
-Run the compile command again.
+Choose **Tools → Icarus Verilog → Check** again and open its log.
 
 Icarus should report an error and point near the broken line.
 
-Restore the correct code afterward.
+Restore the correct code afterward and repeat Check successfully before continuing.
 
 Hardware designers spend a lot of time reading tool errors. Learning to make one on purpose makes them less mysterious.
 
@@ -210,7 +181,7 @@ One-bit signals are useful, but most real datapaths use buses.
 Example:
 
 ```verilog
-input wire [7:0] a;
+input wire [7:0] a, // fragment from an ANSI-style port list
 ```
 
 means an 8-bit input.
@@ -233,9 +204,9 @@ You will use this in the adder and ALU.
 
 ## 9. A rule for this course
 
-Keep **synthesizable RTL** inside `rtl/`.
+Keep **synthesizable RTL** inside `src/`.
 
-Keep **simulation-only code** inside `sim/`.
+Keep **simulation-only code** inside `tb/`.
 
 For now, do not put delays such as:
 
@@ -249,26 +220,12 @@ Delays are useful in testbenches, but they are not how we describe the physical 
 
 ## Checkpoint
 
-Your project should now include:
+- [ ] Inputs contains `src/logic_demo.v` with the complete module above.
+- [ ] Icarus **Check** succeeds after restoring the intentional error.
+- [ ] I can locate the error line in the log.
+- [ ] I know that compilation does not establish functional correctness.
 
-```text
-asic_101/
-├── rtl/
-│   └── logic_demo.v
-├── sim/
-├── scripts/
-├── build/
-├── reports/
-└── screenshots/
-```
-
-and this should compile:
-
-```bash
-iverilog -g2012 -Wall -s logic_demo \
-  -o build/logic_demo.vvp \
-  rtl/logic_demo.v
-```
+No local `build/`, `scripts/`, or `reports/` directories are needed for this exercise.
 
 ## Before continuing
 

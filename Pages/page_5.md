@@ -13,7 +13,7 @@ On this page you will:
 - drive inputs
 - check outputs automatically
 - generate a waveform
-- open the waveform in GTKWave
+- inspect the waveform in Vulkos
 
 ## 1. What is a testbench?
 
@@ -45,10 +45,10 @@ compare actual and expected answers
 
 ## 2. Create the testbench
 
-Create:
+In the blank logic project containing only `src/logic_demo.v`, choose **File → New file** and create:
 
 ```text
-sim/logic_demo_tb.v
+tb/logic_demo_tb.v
 ```
 
 with:
@@ -108,12 +108,15 @@ module logic_demo_tb;
   endtask
 
   initial begin
-    $dumpfile("build/logic_demo.vcd");
+    $dumpfile("logic_demo.vcd");
     $dumpvars(0, logic_demo_tb);
 
     errors = 0;
 
     a = 0; b = 0; sel = 0;
+    check_outputs(0, 0, 0, 1, 0);
+
+    a = 0; b = 0; sel = 1;
     check_outputs(0, 0, 0, 1, 0);
 
     a = 0; b = 1; sel = 0;
@@ -134,10 +137,13 @@ module logic_demo_tb;
     a = 1; b = 1; sel = 1;
     check_outputs(1, 1, 0, 0, 1);
 
-    if (errors == 0)
-      $display("PASS: logic_demo passed.");
-    else
-      $display("FAIL: %0d test cases failed.", errors);
+    if (errors == 0) begin
+      $display("PASS: logic_demo passed 8 cases.");
+      $display("VULKOS_RESULT: PASS");
+    end else begin
+      $display("VULKOS_RESULT: FAIL");
+      $fatal(1, "%0d test cases failed", errors);
+    end
 
     $finish;
   end
@@ -189,33 +195,15 @@ Remember:
 testbench code is simulation code
 ```
 
-## 5. Compile the design and testbench together
+## 5. Run the design and testbench together
 
-Run:
+Choose **Tools → Icarus Verilog → Check**, then **Simulate**. The log must reach `PASS: logic_demo passed 8 cases.` and `VULKOS_RESULT: PASS`. There are 2 × 2 × 2 = 8 combinations; the test includes each one.
 
-```bash
-cd ~/asic_101
+Keep only this testbench in the project. A leftover counter or another testbench can call `$finish` before your checks complete. Moving files to `unused/` or changing the LibreLane top is not reliable isolation. Alternatively use **Tools → Verilator → Simulate** and pick `logic_demo_tb` explicitly. A Completed badge alone is insufficient.
 
-iverilog \
-  -g2012 \
-  -Wall \
-  -s logic_demo_tb \
-  -o build/logic_demo_tb.vvp \
-  rtl/logic_demo.v \
-  sim/logic_demo_tb.v
-```
+The `initial` block runs once from time zero. `begin/end` groups statements. An `integer` is a simulation variable used here to count failures. A `task` is a reusable sequence of stimulus/checking statements; every call executes that sequence. `$finish` ends the entire simulation.
 
-Then execute the simulation:
-
-```bash
-vvp build/logic_demo_tb.vvp
-```
-
-You want to see:
-
-```text
-PASS: logic_demo passed.
-```
+`!==` is case inequality: an unexpected `x` or `z` also counts as a mismatch. Ordinary `!=` can itself return unknown and hide an error in an `if`. `||` combines Boolean conditions; bitwise `|` operates separately on each bit of a vector.
 
 ## 6. What `#1` means here
 
@@ -225,7 +213,7 @@ Inside the testbench:
 #1;
 ```
 
-advances simulation time.
+advances simulation time by 1 ns because the first line sets `1ns/1ps`: a 1 ns time unit and 1 ps precision. This settling interval avoids checking in the same event as the input update; it does not model a measured gate delay.
 
 We use it to allow combinational outputs to settle in the simulator before checking them.
 
@@ -238,41 +226,25 @@ It is not a statement that should be placed into normal synthesizable RTL.
 These lines:
 
 ```verilog
-$dumpfile("build/logic_demo.vcd");
+$dumpfile("logic_demo.vcd");
 $dumpvars(0, logic_demo_tb);
 ```
 
 tell the simulator to record signals into:
 
 ```text
-build/logic_demo.vcd
+logic_demo.vcd
 ```
 
-VCD means **Value Change Dump**.
+VCD means **Value Change Dump**. The zero in `$dumpvars(0, logic_demo_tb)` requests all hierarchy levels below this scope. Use the basename shown: the audit did not collect a dump written to a missing `build/` directory.
 
-## 8. Open GTKWave
+## 8. Open the native waveform viewer
 
-Run:
+After simulation choose **Inspect → Open waves**. Expand `logic_demo_tb`, add `a`, `b`, `sel`, and all five `y_...` signals, then fit the time range. The eight cases each last 1 ns. If the viewer uses ps, 1000 ps = 1 ns.
 
-```bash
-gtkwave build/logic_demo.vcd
-```
+For example, with a=0, b=1, sel=0 the outputs AND/OR/XOR/NOT/MUX are 0/1/1/1/0. Changing only sel to 1 changes MUX to 1. This expected-value trace is also your fallback if the viewer is unavailable; retain the passing text log and mark the waveform NOT EXPOSED.
 
-In GTKWave:
-
-1. expand the `logic_demo_tb` hierarchy
-2. find `a`, `b`, and `sel`
-3. add them to the signal view
-4. add `y_and`, `y_or`, `y_xor`, `y_not`, and `y_mux`
-5. zoom to fit
-
-You should see the inputs change and the outputs respond.
-
-Save a screenshot as:
-
-```text
-screenshots/logic_demo_waveform.png
-```
+Save a screenshot outside Inputs. If no waveform appears, check the basename, dump scope, log, and whether another testbench ended the simulation. Do not invent a path to a missing artifact.
 
 ## 9. Text checks and waveforms have different jobs
 
@@ -311,24 +283,36 @@ Do not automatically ignore `x`.
 
 It is often telling you that the testbench or RTL has a real problem.
 
+Run this complete experiment as `tb/four_state_tb.v` in its **own blank project**, using **Icarus Simulate**. It has no DUT dependency. Do not run it under Verilator or beside the logic test.
+
+```verilog
+`timescale 1ns/1ps
+module four_state_tb;
+  reg uninitialized;
+  wire undriven;
+  initial begin
+    #1;
+    $display("uninitialized=%b undriven=%b", uninitialized, undriven);
+    if (uninitialized !== 1'bx || undriven !== 1'bz) begin
+      $display("VULKOS_RESULT: FAIL");
+      $fatal(1, "Use a four-state simulator such as Icarus");
+    end
+    $display("VULKOS_RESULT: PASS");
+    $finish;
+  end
+endmodule
+```
+
+Expected text: `uninitialized=x undriven=z`. The test intentionally recognizes these states; the functional logic test instead rejects unexpected unknowns.
+
 ## Checkpoint
 
-You should have:
+- [ ] The logic test checks all eight combinations and prints the passing marker.
+- [ ] I have saved its source and result log.
+- [ ] I inspected the VCD or recorded the viewer limitation with the expected trace.
+- [ ] The isolated Icarus experiment shows x and z.
 
-```text
-sim/logic_demo_tb.v
-build/logic_demo_tb.vvp
-build/logic_demo.vcd
-screenshots/logic_demo_waveform.png
-```
-
-and:
-
-```bash
-vvp build/logic_demo_tb.vvp
-```
-
-should report PASS.
+A local simulator executable, GTKWave installation, and `build/` folder are not required.
 
 ## Before continuing
 

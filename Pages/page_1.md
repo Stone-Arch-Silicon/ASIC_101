@@ -37,6 +37,15 @@ At the beginning of ASIC 101, you work mostly at the **logic** and **RTL** level
 
 Later, the physical-design tools translate that logic into actual standard cells, metal wires, vias, and layout geometry.
 
+| Term | Meaning |
+| --- | --- |
+| Mux (multiplexer) | A selector that connects one of several inputs to an output. |
+| Datapath | The hardware that stores and transforms data, such as registers and adders. |
+| Controller | Logic that selects operations and decides when data moves. |
+| Standard cell | A predesigned, characterized circuit such as a gate or flip-flop. |
+| Metal wire | A conducting shape connecting cell pins. |
+| Via | A vertical connection between adjacent metal layers. |
+
 ## 2. Bits and logic
 
 Digital hardware represents information using signals that we usually treat as two logical states:
@@ -87,7 +96,7 @@ Examples of things that may be implemented as ASICs include:
 
 The important idea is that after fabrication, the digital logic is physically fixed.
 
-An FPGA is different: its internal logic can be reconfigured after manufacturing.
+An **FPGA (Field-Programmable Gate Array)** contains configurable logic and routing. Its circuit connections can be reconfigured after manufacturing. An ASIC processor may still run different software: changing its instructions does not rebuild its manufactured gates.
 
 ASIC 101 is about the ASIC path.
 
@@ -103,7 +112,9 @@ RTL is a hardware description of:
 - operations performed on that data
 - control behavior
 
-We will write RTL in **Verilog**.
+We will write RTL in **Verilog**, a **Hardware Description Language (HDL)**. HDL is the language; RTL is a way of describing circuits in that language. HDL can also describe simulation-only testbenches that are not RTL.
+
+The short snippets on this page explain ideas; they are not complete files to paste into Vulkos. Page 4 supplies the first complete module.
 
 Example:
 
@@ -208,7 +219,7 @@ Testbench code and design RTL serve different purposes.
 
 You will build an **8-bit ALU**.
 
-An ALU is a circuit that performs operations on binary numbers.
+An **Arithmetic Logic Unit (ALU)** is a circuit that performs arithmetic and logic operations on binary numbers.
 
 Ours will support:
 

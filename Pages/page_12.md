@@ -2,56 +2,75 @@
 
 ## What you are learning
 
-Vulkos runs LibreLane on managed hardware. You do not install the tools or download a PDK locally for the default ASIC 101 route.
+Before debugging your ALU implementation, establish whether the hosted tool environment can run a known project. No local installation is required.
 
-Your job is to establish a known baseline before debugging your ALU.
+## 1. Run the named reference project
 
-## 1. Complete the reference quickstart
+In **My Work → Create project → Chip project**, choose **Template → 4-bit Binary Counter** and name it `ASIC 101 reference`. This is a separate project from the blank logic/register/ALU simulations. Keep its sources and configuration unchanged.
 
-Open the seeded example project and follow the [Vulkos quickstart](https://www.vulkos.co.uk/docs/quickstart). Review its design, testbench and configuration. Run its verification first, then use **Run** for the physical flow when compute is available.
+Review the counter and its testbench. Run **Tools → Icarus Verilog → Check**, then **Simulate**, and inspect the actual checks in the log. A template test without a result marker may display Completed; do not automatically relabel that Passed.
 
-A successful example shows that this hosted project can complete the flow. It does not prove that your ALU is correct.
+Check your account's compute allowance, then choose **Tools → LibreLane → Run LibreLane**. Do this environment check once; it was not required back on Page 2. Save the reference run ID, date, status, and any failing stage. A working counter establishes a hosted-flow baseline, not ALU correctness.
 
-If the reference run fails, save the run identifier, failing stage and first useful error. Ask a lead to help distinguish a service/configuration problem from an RTL error before spending more compute.
+If the unchanged reference fails, preserve the first useful error and bring it to the course session or platform support. Repeating identical failed runs is not diagnosis.
 
-## 2. Prepare your ALU project
+## 2. Prepare a separate ALU physical project
 
-In your ASIC 101 project, create these source files from the work in Pages 7–9:
+Create another project from the **same 4-bit Binary Counter template**, named `ASIC 101 ALU physical`. This supplies the supported root configuration. Preserve a copy of its original files, then replace the example design inputs with the verified ALU sources. Page 13 gives exact configuration edits.
 
-- `src/adder8.v`
-- `src/alu_core.v`
-- `src/alu_top.v`
+| Vulkos destination | Course source |
+| --- | --- |
+| `src/adder8.v` | Page 7 complete ripple adder |
+| `src/alu_core.v` | Page 8 complete core |
+| `src/alu_top.v` | Page 8 complete registered wrapper |
+| `tb/alu_tb.v` | Page 9 exhaustive core test |
+| `tb/alu_wave_tb.v` | Page 9 directed test, selected separately |
+| `tb/alu_top_tb.v` | Page 9 wrapper test, selected separately |
 
-Keep self-checking testbenches in `tb/`. Include only synthesizable source files in the physical configuration. Remove the example counter from the physical file list when switching to the ALU.
+For reference-file copying, use the repository's [ripple adder](https://github.com/Stone-Arch-Silicon/ASIC_101/blob/main/files/alu/rtl/adder8_rca.v), [core](https://github.com/Stone-Arch-Silicon/ASIC_101/blob/main/files/alu/rtl/alu_core.v), and [wrapper](https://github.com/Stone-Arch-Silicon/ASIC_101/blob/main/files/alu/rtl/alu_top.v). The course pages contain complete code, so importing GitHub is optional.
 
-If you use the repository's reference RTL, select exactly one `adder8` implementation. RCA, CLA and carry-select files all define the same module and must not be compiled together.
+Use exactly one `adder8` definition in both simulation and physical design. All three architecture variants define the same module. Do not leave counter testbenches or duplicate adder files active. For Icarus keep only the current testbench; Verilator offers an explicit testbench picker.
 
-## 3. Confirm the intended environment
+## 3. Record the actual environment
 
-For this introductory exercise, use `sky130A` with `sky130_fd_sc_hd`. Confirm these settings against the project's supported template. Record the actual library, process and tool versions shown in run metadata or logs. If a version is unavailable, record that limitation.
+The target is `sky130A` with `sky130_fd_sc_hd`. Confirm both in root config, resolved run metadata, and logs. Record versions as reported; do not infer them from a tutorial date or a filename.
 
-The open SKY130 exercise is separate from the club's TSMC 180 nm work. Use only the open course RTL and public process data in this workspace.
+Create an external evidence file named `environment_record.md` using this template:
 
-## 4. Preserve a baseline
+| Field | Value / source |
+| --- | --- |
+| Course source revision or snapshot | |
+| Project and template | |
+| Reference run ID, date, status | |
+| ALU run ID, date, status | |
+| PDK and revision | |
+| Standard-cell library and revision | |
+| LibreLane version | |
+| Yosys version | |
+| OpenROAD version | |
+| Icarus / Verilator version used for tests | |
+| Root config snapshot | |
+| Nested PDK/library overrides | |
+| Version fields not exposed | |
 
-Record the reference project/run, status, date and available environment metadata. Copy the exact ALU RTL and configuration into your project archive. Hosted run outputs have a retention window, so preserve important results before they expire.
+Look first in the selected run's metadata and tool startup logs. For each absent version write `NOT EXPOSED`; absence is a limitation of exact reproduction, not a license to guess. Keep the open SKY130 exercise separate from any restricted process information.
+
+## 4. Preserve the reference
+
+Download important outputs individually and record their names and run IDs in a manifest. Keep the source/config snapshot, test logs, and environment record outside the generated Outputs area. Check the current retention policy. A run ID alone will not reproduce expired files.
 
 ## Checkpoint
 
-- [ ] The reference example completes, or I have documented the blocking failure.
-- [ ] My ALU sources are under `src/`, with tests under `tb/`.
-- [ ] Only one `adder8` implementation is selected.
-- [ ] I know the actual PDK/library and have recorded available versions.
-- [ ] I can find run history, logs and Analysis.
+- [ ] The unchanged counter reference completed, or the blocking stage/error is recorded.
+- [ ] My separate ALU project contains the exact verified source.
+- [ ] Only one adder implementation is active.
+- [ ] I saved `environment_record.md`, including unavailable version fields.
+- [ ] I can identify the selected run independently of the current editor.
 
-Continue to [Page 13](page_13.md) for your ALU configuration and first physical run.
-
-## Optional desktop route
-
-A local smoke test, Nix setup and desktop OpenROAD/KLayout are not required for this track. Use the [official LibreLane installation documentation](https://librelane.readthedocs.io/en/stable/installation/) if you choose to reproduce the flow locally or inspect an artifact that the browser does not expose.
+Continue to [Page 13](page_13.md).
 
 ## References
 
-- [Vulkos running LibreLane](https://www.vulkos.co.uk/docs/run/running)
-- [Vulkos run history](https://www.vulkos.co.uk/docs/projects/run-history)
-  
+- [Creating projects](https://www.vulkos.co.uk/docs/projects/managing)
+- [Running LibreLane](https://www.vulkos.co.uk/docs/run/running)
+- [Run history](https://www.vulkos.co.uk/docs/projects/run-history)

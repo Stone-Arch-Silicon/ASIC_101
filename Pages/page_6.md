@@ -50,10 +50,10 @@ Many synchronous circuits update state on rising edges.
 
 ## 3. Create an 8-bit register
 
-Create:
+Create a separate blank project named `ASIC 101 register`, then use **File → New file** for:
 
 ```text
-rtl/register8.v
+src/register8.v
 ```
 
 with:
@@ -120,7 +120,15 @@ for ordinary combinational procedural logic.
 
 The distinction matters when several state elements update on the same edge.
 
-Nonblocking assignments model simultaneous register updates much more naturally.
+Nonblocking assignments evaluate their right sides using the old state, then update destinations together. In the explanatory fragment `q1 <= d; q2 <= q1;`, q2 receives the old q1, not the new d.
+
+| Event, with d=7 | q1 after edge | q2 after edge |
+| --- | --- | --- |
+| Both reset | 0 | 0 |
+| First rising edge | 7 | 0 |
+| Second rising edge | 7 | 7 |
+
+This is two registers in series. Blocking assignments in the same process could instead make q2 see the newly assigned q1 and misrepresent the intended pipeline.
 
 ## 6. What does `rst_n` mean?
 
@@ -140,14 +148,16 @@ Our reset is **synchronous** because it is checked only inside:
 always @(posedge clk)
 ```
 
-Therefore, `q` resets on a clock edge while `rst_n` is low.
+Therefore, `q` resets on a clock edge while `rst_n` is low. It may be unknown before the first reset edge. A reset pulse entirely between rising edges is missed.
+
+`!rst_n` is logical negation. For this one-bit signal it agrees with `~rst_n`; for a bus they differ: `!8'h0F` is one-bit 0, while `~8'h0F` is eight-bit F0.
 
 ## 7. Create a testbench
 
 Create:
 
 ```text
-sim/register8_tb.v
+tb/register8_tb.v
 ```
 
 with:
@@ -175,7 +185,7 @@ module register8_tb;
   always #5 clk = ~clk;
 
   initial begin
-    $dumpfile("build/register8.vcd");
+    $dumpfile("register8.vcd");
     $dumpvars(0, register8_tb);
 
     errors = 0;
@@ -215,10 +225,19 @@ module register8_tb;
       errors = errors + 1;
     end
 
-    if (errors == 0)
-      $display("PASS: register8 passed.");
-    else
-      $display("FAIL: %0d checks failed.", errors);
+    // A short synchronous reset pulse between rising edges is missed.
+    #1; rst_n = 0;
+    #1; rst_n = 1;
+    #1;
+    if (q !== 8'hF0) errors = errors + 1;
+
+    if (errors == 0) begin
+      $display("PASS: register8 passed 5 checks.");
+      $display("VULKOS_RESULT: PASS");
+    end else begin
+      $display("VULKOS_RESULT: FAIL");
+      $fatal(1, "%0d checks failed", errors);
+    end
 
     $finish;
   end
@@ -226,42 +245,23 @@ module register8_tb;
 endmodule
 ```
 
-## 8. Compile and run
+## 8. Simulate and read the timeline
 
-```bash
-iverilog \
-  -g2012 \
-  -Wall \
-  -s register8_tb \
-  -o build/register8_tb.vvp \
-  rtl/register8.v \
-  sim/register8_tb.v
+Use **Tools → Icarus Verilog → Check**, then **Simulate**, with only this RTL and testbench in the project. Expect five checks and `VULKOS_RESULT: PASS`. Open **Inspect → Open waves**, expand `register8_tb`, and add clk, rst_n, d, q.
 
-vvp build/register8_tb.vvp
-```
+`always #5 clk = ~clk` toggles every 5 ns, so the complete period is 10 ns. Starting at 0 gives rising edges at 5, 15, and 25 ns. A testbench check at `@(posedge clk); #1;` observes the result 1 ns after the edge, after nonblocking updates have occurred.
 
-You want:
+| Time (ns) | Event | Expected q |
+| --- | --- | --- |
+| 0 | rst_n=0, d=A5; no rising edge yet | x in four-state simulation |
+| 5 / checked at 6 | Reset sampled | 00 |
+| 6 | Release reset, set d=12 | Remains 00 |
+| 15 / checked at 16 | Capture 12, then set d=F0 | 12 |
+| 18 | Check between edges | 12 |
+| 25 / checked at 26 | Capture F0 | F0 |
+| 27–28 / checked at 29 | Short reset pulse misses all rising edges | F0 |
 
-```text
-PASS: register8 passed.
-```
-
-Open the waveform:
-
-```bash
-gtkwave build/register8.vcd
-```
-
-Add:
-
-```text
-clk
-rst_n
-d
-q
-```
-
-Observe that `q` changes only after rising edges.
+Use this table to reason about behavior even if the waveform viewer is unavailable. Save the passing log and record that limitation.
 
 ## 9. The beginning of timing intuition
 
@@ -293,7 +293,7 @@ register → logic → register
 
 If data is stored in a register, the output may appear one or more clock cycles after an input was presented.
 
-That delay in cycles is called **latency**.
+That delay in cycles is called **latency**. State the reference event: this register captures data at an edge and exposes it just after that same edge. The later ALU wrapper captures inputs at edge N and exposes their computed result just after edge N+1: one full clock interval after input capture.
 
 Latency is not automatically bad.
 

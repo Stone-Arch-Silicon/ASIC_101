@@ -2,65 +2,83 @@
 
 ## Your browser is the lab
 
-Use [Vulkos](https://www.vulkos.co.uk/) for ASIC 101. You do not need to install Linux, WSL, OSS CAD Suite, Nix, or a PDK to start the browser track.
+Use [Vulkos](https://www.vulkos.co.uk/) for ASIC 101. A browser and an account are enough; Linux, WSL, Git, Nix, a local PDK, GTKWave, and OpenROAD are not course prerequisites. Vulkos hosts the tools; you still choose the design and explain its results.
 
-The design work stays the same: write RTL, test it, read synthesis and timing reports, and inspect a layout. Vulkos hosts the tools; you still make and explain the engineering decisions.
+The **Terminal is a log viewer**, not a shell. Do not type installation, filesystem, simulator, Tcl, or Yosys commands into it. Each lesson gives the browser operation that replaces those commands. Desktop tools are optional enrichment.
 
-## 1. Open a project
+## 1. Create the right projects
 
-1. Open Vulkos and sign in, or create your own account.
-2. From the dashboard, create a project called `ASIC 101`, or open the seeded example.
-3. Keep the example intact until you have completed the guided quickstart. Do not run a full physical build for every early Verilog exercise.
+From **My Work → Create project → Chip project**, choose **Blank** and name it `ASIC 101 logic`. This is for Pages 4–5. It should contain only the exercise's RTL and its one testbench. Page 6 uses another blank project, and Pages 7–9 build the ALU project.
 
-Use the [official quickstart](https://www.vulkos.co.uk/docs/quickstart) if the interface differs from this guide.
+For physical design on Page 12, create a separate **Template → 4-bit Binary Counter** project named `ASIC 101 reference`. Keep the template unchanged for the environment check. Do not copy its counter testbench into a logic or ALU exercise. You do not need to run a physical build now.
 
-## 2. Know where files go
+If labels have changed, use the [official project guide](https://www.vulkos.co.uk/docs/projects/managing). Do not choose a different template silently: record which template you used.
 
-| Vulkos location | What belongs there |
+## 2. Create and preserve files
+
+Choose **File → New file**, enter a full path such as `src/logic_demo.v`, and paste the complete source from the lesson. The slash creates the folder hierarchy. The new-file control beside **Inputs** is another entry point.
+
+| Location | Purpose |
 | --- | --- |
-| `src/` | Synthesizable Verilog modules |
-| `tb/` | Testbenches, excluded from physical-design sources |
-| `config.json` | Top module, source file list, clock and process settings |
-| Run history and Analysis | Build status, logs, reports, metrics and layout outputs |
+| Inputs: `src/` | Synthesizable Verilog modules |
+| Inputs: `tb/` | Simulation testbenches |
+| Inputs: root `config.json` | LibreLane source list, design top, clock and physical settings |
+| Outputs / run history | Generated results belonging to a particular run |
+| Your saved evidence folder | Downloaded source snapshots, logs, reports and screenshots |
 
-Create files with the explorer's new-file control. The editor autosaves. In the older local examples, `rtl/` corresponds to `src/`, and `sim/` corresponds to `tb/`. Change file references accordingly; the Verilog itself is unchanged.
+The editor autosaves. Before running, switch files and reopen the edited file to confirm the intended text is present. Outputs are generated, read-only evidence: never copy a synthesized netlist into Inputs alongside the RTL that defines the same module.
 
-### What the workspace looks like
+The repository's reference source is stored under `files/alu/rtl/`; when creating a Vulkos project, use the `src/` destination specified in the lesson. Reference location and project destination are different things.
 
-![Vulkos example workspace showing the file explorer, Verilog editor and schematic panel](https://www.vulkos.co.uk/images/Landing/IDE.webp)
+![Official Vulkos workspace example](https://www.vulkos.co.uk/images/Landing/IDE.webp)
 
-*Official Vulkos example project. Explorer on the left, RTL editor in the center, analysis below. The pictured adder is a UI example; use the ASIC 101 sources for your lab.* [View full-size screenshot](https://www.vulkos.co.uk/images/Landing/IDE.webp) · [Source: Vulkos](https://www.vulkos.co.uk/)
+*Official Vulkos UI example, not an ASIC 101 result. Panels can differ from your project.*
 
-## 3. Follow the learning sequence
+## 3. Compile, simulate, and read the outcome
 
-- Pages 3–4: logic and a first Verilog module.
-- Pages 5–6: a self-checking testbench and a register.
-- Pages 7–9: an adder, the complete ALU, and exhaustive verification.
-- Pages 10–11: synthesis, PDKs and standard cells.
-- Pages 12–13: the hosted environment and the first ALU physical run.
-- Pages 14–25: interpret each stage, compare architectures, and prepare a handoff.
+| Goal | Browser action | What success establishes |
+| --- | --- | --- |
+| Check Verilog syntax/elaboration | **Tools → Icarus Verilog → Check** | Sources can compile; functionality is untested. |
+| Run a four-state testbench | **Tools → Icarus Verilog → Simulate** | Read the checks and final result marker in its log. |
+| Run a selected two-state testbench | **Tools → Verilator → Simulate**, then select the testbench | Inspect the log for the chosen testbench. |
+| View a waveform | After simulation, **Inspect → Open waves** | A VCD was collected; it is not proof of correct behavior. |
+| Implement physical hardware | Page 13: **Tools → LibreLane → Run LibreLane** | A flow ran; check its stages, reports, and skipped checks separately. |
 
-For each exercise, create the named design in `src/` and its testbench in `tb/`. Configure verification for that exercise's DUT and testbench. Do not mix unrelated testbench top modules in one simulation. The exact simulation controls depend on project setup; follow [Vulkos verification documentation](https://www.vulkos.co.uk/docs/ide/testbench), and ask a lead if your project has no verification action.
+A testbench is the simulation top; the DUT is the circuit instantiated inside it. `DESIGN_NAME` and `VERILOG_FILES` in `config.json` configure LibreLane, not reliable testbench isolation for Icarus.
 
-## 4. Keep an engineering record
+**Icarus can run all testbench roots in the project.** Another testbench's `$finish` can end your run early. Moving old tests into `unused/`, renaming them to `.v.txt`, or editing the physical source list did not reliably exclude them in the course audit. Use a separate blank project with only the current testbench, or Verilator's explicit testbench picker. Preserve old tests outside the active project rather than assuming a folder excludes them. Use Icarus for the `x/z` experiment; Verilator's two-state behavior is unsuitable for that lesson.
 
-For each milestone, save the exact source and configuration, test result, date and available run identifier. Keep copies of important outputs outside the platform before its retention window expires. Record tool/PDK versions from the run when available; write `not exposed by platform` when unavailable rather than guessing.
+Our self-checking tests print `VULKOS_RESULT: PASS` only after every check finishes. On error they print `VULKOS_RESULT: FAIL` and call `$fatal`. A **Completed** badge without a result marker only says the process ended. Look for the expected check count and passing marker, and investigate any failure marker even if another test prints PASS.
 
-Check your account's compute allowance before a physical run. This course does not require purchasing a plan; contact a lead if your allocation blocks the next step.
+Waveform dumps use a basename, such as `logic_demo.vcd`. A nested `build/...` path failed to produce a collected waveform in the audit. `1ns/1ps` means nanosecond simulation units with picosecond precision: 5000 ps is 5 ns.
+
+## 4. Follow the sequence
+
+Pages 3–4 introduce logic and syntax. Pages 5–6 teach testbenches and registers. Pages 7–9 build and verify an adder, ALU core, and registered wrapper. Pages 10–11 explain synthesis and cells; read their concepts now and inspect real outputs after Pages 12–13. Pages 14–25 analyze the saved physical run, compare variants, and prepare a handoff.
+
+Use short directed simulations for waveforms. The exhaustive ALU test has 524,288 vectors and deliberately avoids a VCD. The hosted verification service documents a timeout and waveform-size limit; do not interpret a timeout or missing final marker as a pass.
+
+## 5. Keep an engineering record
+
+For every milestone save exact input files, testbench name, expected and actual check count, result log, date, and available run ID. A current editor view can differ from the inputs of an older run. Identify the source snapshot used by the evidence.
+
+Before a physical run, inspect your account's usage/compute panel. Queue and execution times vary; small builds may take several minutes. The course does not require a paid plan. If quota blocks a run, preserve verified RTL and complete the conceptual examples while arranging course access.
+
+Download important Outputs individually and keep a manifest. Do not assume a whole-project archive button exists. Preserve sources separately from generated outputs. Check the current [storage policy](https://www.vulkos.co.uk/docs/projects/storage) and your account plan; retention can expire, and output retention differs from source persistence.
+
+For course help, bring the page number, project name, exact action, testbench, source/config snapshot, and relevant log excerpt to a Stone Arch Silicon course session. For platform errors use Vulkos support and the run ID. Do not send passwords or account tokens. An unavailable optional viewer does not block learning: later lessons provide worked examples and explicitly allow `NOT EXPOSED` evidence.
 
 ## Checkpoint
 
-- [ ] I can open my Vulkos project and edit a file.
-- [ ] I know the difference between `src/` and `tb/`.
-- [ ] I know that verification comes before physical implementation.
-- [ ] I have somewhere to preserve source, results and screenshots.
-
-## Optional local tools
-
-Local tooling is an advanced alternative, not a prerequisite. The remaining lessons retain local command examples in expandable sections on the course site. Use the [OSS CAD Suite instructions](https://github.com/YosysHQ/oss-cad-suite-build) and [LibreLane installation guide](https://librelane.readthedocs.io/en/stable/installation/) if you deliberately choose that route. Do not run local installation commands for the Vulkos track.
+- [ ] I created a blank logic project and can create `src/logic_demo.v`.
+- [ ] I can reopen a file and confirm autosave.
+- [ ] I know the difference between Check, Simulate, and Run LibreLane.
+- [ ] I know how to keep unrelated testbenches out of a simulation.
+- [ ] I have a place to preserve source and evidence independently of run retention.
 
 ## References
 
-- [Vulkos files and workspace](https://www.vulkos.co.uk/docs/ide/files)
-- [Vulkos testbench workflow](https://www.vulkos.co.uk/docs/ide/testbench)
-  
+- [Files and workspace](https://www.vulkos.co.uk/docs/ide/files)
+- [Verification and waveforms](https://www.vulkos.co.uk/docs/ide/testbench)
+- [Creating projects](https://www.vulkos.co.uk/docs/projects/managing)
+- [Running LibreLane](https://www.vulkos.co.uk/docs/run/running)
