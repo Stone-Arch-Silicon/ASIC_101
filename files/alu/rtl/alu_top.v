@@ -3,7 +3,8 @@
 //
 // Registered wrapper around alu_core. Inputs are captured on one clock edge and
 // the result is captured on the next, so every timing path is register to register.
-// Latency: a result appears on the outputs two rising edges after its inputs.
+// Inputs sampled at edge N produce outputs just after edge N+1: one period.
+// After pipeline fill, one result appears each cycle; there is no valid signal.
 
 module alu_top (
   input  wire       clk,

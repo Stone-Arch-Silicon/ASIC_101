@@ -1,0 +1,26 @@
+name: Course checks
+
+on:
+  push:
+    paths: ["Pages/**", "app.js", "files/tests/**", "files/alu/**", ".github/workflows/course-checks.yml"]
+  pull_request:
+    paths: ["Pages/**", "app.js", "files/tests/**", "files/alu/**", ".github/workflows/course-checks.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lessons:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq iverilog
+      - name: Check Markdown rendering
+        run: node files/tests/check_renderer.js
+      - name: Simulate the exact lesson examples
+        run: python3 files/tests/check_lessons.py

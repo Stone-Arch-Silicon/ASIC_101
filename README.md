@@ -6,13 +6,15 @@ Stone Arch Silicon’s 25-lesson course now uses **[Vulkos](https://www.vulkos.c
 
 ## Workflow
 
-1. Create a Vulkos project; use `src/` for RTL, `tb/` for testbenches and root `config.json` for the physical flow.
+1. Create isolated blank projects for logic/register exercises and the named counter-template projects for physical design; use `src/` for RTL, `tb/` for testbenches and root `config.json` for the physical flow.
 2. Work through the Verilog and self-checking verification lessons. The ALU core test exercises all 524,288 input combinations; verify the registered wrapper separately.
 3. Follow Pages 12–13 for a hosted reference baseline and your ALU build.
 4. Use logs, Analysis, run history and available viewers to interpret synthesis through signoff.
 5. Preserve exact source/configuration, test results, run IDs, reports and layout evidence before output retention expires.
 
-Check account compute availability before physical runs. The course does not require purchasing a plan; ask a lead if access or allocation blocks you. Simulation controls and artifact availability depend on project setup. This documentation migration has not yet been validated by a complete signed-in Vulkos ALU run.
+Check account compute availability before physical runs. The course does not require purchasing a plan; record access/quota blockers for the course organizer. Terminal displays logs, not a shell. Keep exactly one testbench active for Icarus, or use Verilator’s explicit picker; use Icarus for four-state experiments.
+
+The course examples and all three reference variants pass GitHub regressions. The original Vulkos audit supplies hosted workflow evidence; these revisions do not claim a fresh physical run or completed signoff for every variant. See the [audit disposition and validation record](files/vulkos_audit_resolution.md).
 
 ## Course map
 
@@ -46,9 +48,9 @@ Check account compute availability before physical runs. The course does not req
 
 ## Local tooling is optional
 
-The course site labels and collapses local shell/Tcl/Yosys command examples. The older command walkthroughs remain for advanced reproduction. In the browser route, the older `rtl/` and `sim/` paths map to `src/` and `tb/`; update file references accordingly. Local commands use their original local paths.
+The 25 required lessons give native browser actions and use `src/` and `tb/` directly. The 54 shell-command blocks identified by the audit have been replaced by browser procedures. Optional maintainer commands remain under `files/alu/`; its repository `rtl/` folder is a source reference, not the Vulkos destination.
 
-Vulkos does not necessarily expose every intermediate ODB/DEF, clock-tree or congestion view used in desktop OpenROAD exercises. Record unavailable outputs explicitly; use lead-provided reference artifacts or the optional desktop route for deeper inspection. Never label final GDS as an intermediate-stage screenshot.
+Vulkos does not necessarily expose every intermediate ODB/DEF, clock-tree or congestion view used in desktop OpenROAD exercises. Record unavailable outputs explicitly; use the clearly labeled worked examples for conceptual study, or the optional desktop route for deeper inspection. Never label final GDS as an intermediate-stage screenshot.
 
 ## Completion evidence
 
@@ -57,6 +59,10 @@ Preserve RTL and config, self-checking verification output, run status/date/iden
 ## Repository
 
 `Pages/` contains the lessons. `files/alu/` contains reference RTL and optional advanced tooling; select only one `adder8` implementation. `app.js` renders the Markdown and supplies lesson-specific browser workflow guidance. `index.html` and `style.css` form the static site. No site build is required.
+
+For course questions or documentation errors, use [repository Issues](https://github.com/Stone-Arch-Silicon/ASIC_101/issues), including the page and a minimal non-sensitive example. Do not post account tokens or private project data.
+
+The `Course checks` workflow renders all 25 lessons, tests table operators, simulates the exact copied Verilog, checks downloadable-test consistency, and confirms that intentional reset/data defects fail. `ALU checks` retains lint, randomized/cocotb tests, formal proofs and synthesis for RCA, CLA and carry-select variants.
 
 For site contributors only, preview with `python3 -m http.server 8000`; students can use the published course directly.
 

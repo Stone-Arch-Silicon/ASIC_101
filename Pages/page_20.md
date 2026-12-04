@@ -55,18 +55,11 @@ You do not need to read a full SPEF by hand.
 
 You need to understand what it represents.
 
-## 4. Find the SPEF files
+## 4. Locate extraction evidence
 
-Run:
+In the saved ALU run, find extraction and post-route STA stages. Inspect Outputs for SPEF and corresponding reports. Multiple SPEFs may represent different RC corners. Download them when offered; do not assume a `final/` directory or a particular filename exists in the hosted file tree.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
-
-find "$RUN/final" -type f -name '*.spef' | sort
-```
-
-You may see more than one file because timing can be analyzed under multiple corners.
+If SPEF is not exposed, record NOT EXPOSED and use the post-route timing report as evidence that its stated extraction model was used. Do not invent an artifact path.
 
 ## 5. What is a timing corner?
 
@@ -88,7 +81,7 @@ Interconnect extraction can also have minimum/nominal/maximum RC assumptions.
 
 The point is not to trust one perfect “delay number.”
 
-The implementation must be considered under relevant operating conditions.
+The implementation must be considered under relevant operating conditions. Decode a label such as `max_ss_100C_1v60` as maximum interconnect RC, slow-slow transistor corner, 100 °C, 1.60 V. Preserve the exact corner for each number. The aggregate worst setup and aggregate worst hold may come from different corners.
 
 ## 6. What Static Timing Analysis does
 
@@ -120,93 +113,48 @@ register → register
 
 For ASIC 101, the registered `alu_top` gives you meaningful register-to-register paths through the ALU logic.
 
-## 8. Slack
+## 8. Slack: setup and hold use different subtraction orders
 
-Slack is one of the most important numbers in digital timing.
+| Check | Slack equation | Requirement |
+| --- | --- | --- |
+| Setup | required time - latest data arrival | Data must arrive early enough before capture. |
+| Hold | earliest data arrival - required time | New data must not arrive too soon after capture. |
 
-Conceptually:
+Positive slack satisfies the modeled requirement; zero is the boundary; negative slack is a violation. Slack is margin, not path delay. Page 18's worked example gives +0.36 ns setup and -0.08 ns hold; a path can pass one and fail the other.
 
-```text
-slack = required time - actual arrival time
-```
+## 9. Worst slack, WNS, and TNS
 
-For a setup check:
+**Worst slack** is the smallest slack in the reported set and may be positive. **Worst Negative Slack (WNS)** is often clipped to zero when no violations exist: `min(0, worst_slack)`. Some interfaces use WNS as a loose label for worst slack; record the actual field and definition.
 
-```text
-positive slack → requirement met
-zero slack     → exactly on the boundary
-negative slack → timing violation
-```
+For path slacks +0.20, -0.10, -0.35 ns, the worst is -0.35 ns. If all slacks are positive, worst slack can be +0.20 ns while clipped WNS is 0.
 
-Do not confuse a positive number with “the path delay.”
+**Total Negative Slack (TNS)** summarizes violating endpoints according to the tool's counting convention. Do not independently sum every displayed path: several paths can share an endpoint. Zero TNS does not mean zero path delay.
 
-Slack is the **margin relative to a requirement**.
+## 10. Select final timing in Vulkos
 
-## 9. Worst Negative Slack and Total Negative Slack
+Select the saved run, then **Inspect → Open analysis → Timing/STA**. In the **Data file** selector choose **post** for the final routed analysis; pre and middle are earlier estimates. The sidebar/docked Timing card may summarize another stage, so record its stage label.
 
-Two common summary concepts are:
+Read setup and hold separately: worst slack, TNS, violating endpoints, and corner. The official timing guide uses ns; retain the explicit UI/report unit in your evidence. Do not silently infer units from a decimal's magnitude.
 
-### WNS — Worst Negative Slack
-
-The worst single timing margin.
-
-If the worst path has:
-
-```text
-slack = -0.35 ns
-```
-
-then timing is violated by 0.35 ns on that path.
-
-### TNS — Total Negative Slack
-
-A summary of negative slack across violating endpoints/paths according to the reporting methodology.
-
-WNS tells you about the worst offender.
-
-TNS gives a sense of how widespread timing failure is.
-
-## 10. Find timing-related stages and reports
-
-Run:
-
-```bash
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'sta|timing|rcx|spef'
-```
-
-Then search text reports for slack:
-
-```bash
-grep -Rni --include='*.rpt' --include='*.log' 'slack' "$RUN" | head -80
-```
-
-Report organization can change between releases, so searching by concept is more durable than memorizing one path.
+If a row labeled “Reg to Reg Paths” shows a decimal, do not treat it as a path count or invent a meaning. Use explicitly labeled worst-slack fields and detailed path reports. Ambiguous platform labels remain a platform issue; record the raw label/value and mark interpretation UNKNOWN.
 
 ## 11. Read one timing path
 
-Find a detailed setup or hold report and identify:
+In the Timing/STA critical-path table, choose **Setup** or **Hold**, select a corner, and click a path row. Record startpoint, endpoint, path type, arrival, required, slack, and the listed cell/net contributions. The detailed table may expose fanout, capacitance, slew, incremental delay, and cumulative total. Preserve their units. If native layout offers “critical path to draw,” choose the same path/corner before relating cells to geometry.
 
-```text
-Startpoint
-Endpoint
-Path Type
-individual cell/net delays
-data arrival time
-data required time
-slack
-```
+This illustrative setup path is not an ALU measurement:
 
-You do not need to understand every line yet.
+| Event | Increment (ns) | Cumulative arrival (ns) |
+| --- | --- | --- |
+| Launch clock reaches FF | 0.10 | 0.10 |
+| Clock-to-Q | 0.08 | 0.18 |
+| First net | 0.04 | 0.22 |
+| Combinational cell | 0.30 | 0.52 |
+| Final net | 0.06 | 0.58 |
 
-Trace the path as a story:
+At a 1.00 ns period with capture latency 0.12 ns, setup 0.07 ns, and uncertainty 0.03 ns, required = 1.00 + 0.12 - 0.07 - 0.03 = 1.02 ns. Slack = 1.02 - 0.58 = +0.44 ns.
 
-```text
-clock launches data
-→ data passes through cells and wires
-→ data reaches the destination
-→ timing tool compares arrival against requirement
-```
+Trace clock launch → cell and net delays → destination → comparison with the requirement. If the hosted detailed path is not exposed, use this worked example for the explanation and explicitly record that no actual path was inspected.
 
 ## 12. Cell delay vs net delay
 
@@ -276,6 +224,10 @@ clock period
 clock frequency
 worst setup slack
 worst hold slack
+run ID and exact source/config snapshot
+analysis stage (post)
+setup corner and hold corner separately
+report/UI field names and units
 critical-path startpoint
 critical-path endpoint
 major logic/cells on the critical path
@@ -296,12 +248,12 @@ That is better engineering than pretending the run is clean.
 ## Checkpoint
 
 - [ ] you understand parasitic R and C
-- [ ] you found SPEF output
+- [ ] you preserved SPEF when exposed, or documented its absence
 - [ ] you know what a PVT corner represents
 - [ ] you can define STA
 - [ ] you can define slack
 - [ ] you understand setup and hold are separate checks
-- [ ] you identified one real timing path from the implementation
+- [ ] you analyzed an actual timing path or labeled the worked example as the fallback
 - [ ] you recorded timing evidence and any violations
 
 ## References

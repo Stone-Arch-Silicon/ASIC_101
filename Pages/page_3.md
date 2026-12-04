@@ -37,7 +37,7 @@ or:
 a = 1
 ```
 
-HDL simulators also have values such as `x` and `z`, which we will discuss when debugging. For now, begin with `0` and `1`.
+Four-state HDL simulation also uses `x` (unknown, for example an uninitialized register) and `z` (high impedance, for example an undriven wire). They describe simulation states, not extra binary digits. Page 5 provides an isolated Icarus experiment. A signal represents a value; only a storage element remembers it.
 
 ## 2. Logic gates
 
@@ -109,7 +109,16 @@ data[7] data[6] ... data[1] data[0]
 
 `data[7]` is the most-significant bit.
 
-`data[0]` is the least-significant bit.
+`data[0]` is the least-significant bit. The endpoints are inclusive: `7 - 0 + 1 = 8` bits.
+
+For an unsigned bus, bit i has weight 2^i:
+
+| Bit | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Weight | 128 | 64 | 32 | 16 | 8 | 4 | 2 | 1 |
+| Decimal 13 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1 |
+
+13 = 8 + 4 + 1, so its representation is `00001101`. For 22, choose 16 + 4 + 2: `00010110`.
 
 ## 4. Binary and hexadecimal
 
@@ -163,6 +172,8 @@ The notation is:
 ```text
 width ' base value
 ```
+
+`b` means binary, `h` hexadecimal, and `d` decimal. The width counts bits, not printed digits: `8'hA5` is eight bits. `0xA5` is prose/software notation; use `8'hA5` in this Verilog course.
 
 Examples:
 
@@ -234,6 +245,8 @@ add 1      = 11111011
 So `11111011` represents `-5` in 8-bit two's complement.
 
 We will use this exact trick to build subtraction from an adder.
+
+Interpretation is separate from the stored pattern: `8'hFF` can mean unsigned 255 or signed -1. Verilog declarations and expression rules control arithmetic interpretation; writing a leading 1 does not automatically make an unsigned bus signed. `wire signed [7:0] value;` explicitly declares a signed bus. In our ALU, the same bitwise addition supports both interpretations; separate carry and overflow flags explain the different limits.
 
 ## 7. Combinational logic
 

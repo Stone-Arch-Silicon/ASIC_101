@@ -87,6 +87,8 @@ flip-flop
 clock buffer
 ```
 
+NAND is NOT-AND; NOR is NOT-OR. A buffer preserves the logical value while providing drive strength. **Characterized** means its delay, power, capacitance, and constraints have been modeled over specified operating conditions, input transitions, and output loads.
+
 Instead of drawing every transistor in your synthesized design manually, synthesis maps logic onto cells from a library.
 
 The physical-design tools then place instances of those cells and connect them with metal.
@@ -109,7 +111,7 @@ final mask geometry
 
 One file format is not ideal for all of those jobs.
 
-That is why ASIC flows use several views.
+That is why ASIC flows use several views. A single library cell name links them: Liberty tells timing analysis how that cell behaves electrically, LEF tells the placer its boundary/pins/obstructions, and GDS supplies its detailed geometry. They are views of the same cell, not three separate gates.
 
 ## 5. Liberty (`.lib`)
 
@@ -126,7 +128,16 @@ power models
 operating conditions
 ```
 
-Timing analysis needs this information.
+Timing analysis needs this information. **Input slew** is how long a signal takes to transition between defined voltage thresholds. **Output load** is the capacitance the cell must charge or discharge.
+
+This illustrative delay table is not measured SKY130 data:
+
+| Input slew (ns) | Load 2 fF: delay (ns) | Load 10 fF: delay (ns) |
+| --- | --- | --- |
+| 0.02 | 0.05 | 0.09 |
+| 0.10 | 0.08 | 0.13 |
+
+The example shows why a gate has no single universal delay: a slower input and larger load change the answer. Real tables also distinguish timing arcs, transition direction, and corner.
 
 ## 6. LEF (`.lef`)
 
@@ -242,7 +253,7 @@ That is why timing libraries and signoff flows use defined operating corners.
 
 You do not need to master multi-corner signoff yet.
 
-You only need to understand why “the delay of this gate” is not one universal constant.
+You only need to understand why “the delay of this gate” is not one universal constant. For example, a run label `max_ss_100C_1v60` describes a maximum interconnect RC corner, slow-slow transistor corner, 100 °C, and 1.60 V. The worst setup corner and worst hold corner can differ; preserve the exact supplying corner.
 
 ## 12. The physical-design sequence
 
@@ -332,7 +343,7 @@ ALU logic
 capture flip-flop
 ```
 
-This is the path you will later inspect in static timing analysis.
+This is the path you will later inspect in static timing analysis. The wrapper does not remove external timing requirements: input-to-register and register-to-output paths still depend on input/output delays, external loads, and clock assumptions. Inspect generated SDC/resolved constraints; record defaults or unexposed assumptions. A passing register-to-register path alone does not prove the interface is constrained correctly.
 
 ## 14. Our process and library
 

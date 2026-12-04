@@ -14,7 +14,7 @@ Synthesis asks:
 What hardware structure implements this HDL?
 ```
 
-On this page you will use Yosys to transform your RTL into a synthesized logic netlist.
+On this page you will learn how Yosys transforms RTL into a synthesized logic netlist. The browser exercise uses the synthesis output of your Page 13 run.
 
 This is your first step from behavioral source code toward an actual implementation.
 
@@ -32,11 +32,7 @@ optimized Boolean network
 logic cells
 ```
 
-At this page, we are still doing **generic synthesis**.
-
-We are not yet mapping to SKY130 standard cells.
-
-That happens in the ASIC flow.
+First distinguish **generic synthesis** from **technology mapping**. Generic synthesis builds a logical circuit. Technology mapping selects real library cells. LibreLane performs both; the file you inspect may belong to either stage.
 
 ## 2. RTL is not a literal gate drawing
 
@@ -56,116 +52,37 @@ and implement the smaller equivalent structure.
 
 Synthesis is allowed to optimize the logic as long as the implementation preserves the intended behavior.
 
-## 3. Create a Yosys script
+## 3. Read now; inspect your run after Page 13
 
-Create:
+Vulkos runs Yosys inside LibreLane. Read this lesson's concepts now, complete the environment and ALU run on Pages 12–13, then return to inspect the synthesis stage. You do not need a standalone generic-synthesis run to continue.
 
-```text
-scripts/synth.ys
-```
+A desktop `.ys` file contains Yosys commands, not ordinary Tcl. It is not a Vulkos LibreLane hook, and placing it in Inputs will not automatically execute it. The hosted route uses the supported flow configuration.
 
-with:
+For illustration, generic synthesis could represent an AND and a register with cells named `$_AND_` and `$_DFF_P_`. These are logical primitives, not SKY130 layout cells. Technology mapping replaces supported primitives with characterized library cells; the next pages explain those views. This example is conceptual, not a promised intermediate output filename.
 
-```tcl
-read_verilog -sv \
-  rtl/adder8.v \
-  rtl/alu_core.v \
-  rtl/alu_top.v
+## 4. Locate the synthesis stage
 
-hierarchy -check -top alu_top
+After Page 13, select that saved ALU run. In Outputs or the run's Analysis workspace, locate synthesis logs, statistics, and any synthesized Verilog/JSON. Record exact artifact names and stage labels. Do not type `yosys`, `grep`, or `tail` into Terminal.
 
-check
+A standalone SVG or generic netlist may not be exposed. Use the conceptual example here and the actual synthesis statistics available in the run; mark each unavailable artifact NOT EXPOSED.
 
-synth -top alu_top
+## 5. Read statistics in context
 
-stat
+Open the synthesis log or summary and use the viewer's search for `stat`, `alu_top`, `Number of cells`, `warning`, and `error`. Read the surrounding lines.
 
-write_verilog -noattr build/alu_top_synth.v
+Wire count counts named nets; wire-bit count counts their total bit width. Cell count counts instances at that stage, which can be generic or mapped. A hierarchy-level count may differ from a flattened whole-design count. Record stage, scope, cell-type names, and units rather than memorizing one number.
 
-show \
-  -format svg \
-  -viewer none \
-  -prefix build/alu_top_synth \
-  alu_top
-```
+## 6. Inspect a netlist, when exposed
 
-## 4. Run synthesis
+Open the generated Verilog or JSON under the selected run's Outputs. Structural instances and wires replace much of the behavioral RTL. Record whether cell names are generic primitives or library cells.
 
-From the project root:
+Do not edit generated files or put them into Inputs alongside the original RTL. Preserve the exact output used as evidence; regenerate implementation changes from the source.
 
-```bash
-cd ~/asic_101
-yosys -s scripts/synth.ys | tee reports/yosys_synthesis.log
-```
+## 7. Inspect connectivity
 
-Yosys will print many messages.
+Use the available schematic viewer for your selected design/run. Trace an input register, combinational logic, and an output register. Confirm which source or stage the viewer represents: an RTL schematic is not automatically the final mapped netlist.
 
-Do not panic because the log is long.
-
-EDA tools are verbose.
-
-## 5. Find the important parts of the log
-
-Search:
-
-```bash
-grep -n "=== alu_top ===" reports/yosys_synthesis.log
-```
-
-Also inspect the end:
-
-```bash
-tail -80 reports/yosys_synthesis.log
-```
-
-The `stat` command reports information such as:
-
-```text
-number of wires
-number of wire bits
-number of cells
-cell types
-```
-
-Exact numbers may change with tool versions and optimizations.
-
-Do not memorize the numbers.
-
-Understand what they represent.
-
-## 6. Open the synthesized Verilog
-
-Inspect:
-
-```text
-build/alu_top_synth.v
-```
-
-You should see that it looks very different from your source RTL.
-
-Your clean behavioral code has been transformed into a more structural representation.
-
-That is expected.
-
-Do not edit the synthesized netlist by hand.
-
-Treat the source RTL as the design source of truth.
-
-## 7. Open the schematic
-
-The script should produce something similar to:
-
-```text
-build/alu_top_synth.svg
-```
-
-Open that SVG in a browser or image viewer.
-
-For a larger design, the full schematic may become visually busy.
-
-That is normal.
-
-The important lesson is that RTL can be transformed into an interconnected hardware graph.
+If a schematic is unavailable, use the module hierarchy from Page 8 and a netlist excerpt. The learning objective is the connection graph; no desktop SVG generator is required.
 
 ## 8. What happened to `always` blocks?
 
@@ -194,11 +111,7 @@ may synthesize into muxing and logic.
 
 ## 9. What happened to the ripple-carry adder?
 
-Search the synthesized output:
-
-```bash
-grep -n "u_adder" build/alu_top_synth.v
-```
+Use the output viewer search for `u_adder`, if hierarchy names are retained.
 
 Depending on synthesis optimizations and hierarchy handling, the original source structure may be transformed, flattened, renamed, or optimized.
 
@@ -236,46 +149,23 @@ That is the next half of ASIC 101.
 
 ## 11. Synthesis sanity checks
 
-Search the log for obvious problems:
+Read each relevant warning with its file and line context.
 
-```bash
-grep -i "error" reports/yosys_synthesis.log
-grep -i "warning" reports/yosys_synthesis.log
-```
+| Message class | Action |
+| --- | --- |
+| Missing module, duplicate definition, conflicting drivers | Fix source selection or RTL before proceeding. |
+| Latch inferred in alu_core | Check assignments on every path; this core should be combinational. |
+| Undriven or unexpectedly unused signal | Trace connectivity; an ignored b input for NOT differs from a missing arithmetic connection. |
+| Width truncation / signedness | Compare against the interface; do not dismiss an accidental lost carry. |
+| Removed redundant logic | Explain why equivalent behavior is preserved; optimization can be legitimate. |
 
-Not every warning means the design is broken.
+Keep a short warning/disposition record. A warning is neither automatically harmless nor automatically fatal.
 
-But do not ignore warnings automatically.
+## 12. Save the evidence
 
-Read them and decide what they mean.
+Save the synthesis log, available statistics, and the netlist/schematic used in your explanation, alongside the exact inputs and run ID. Generated working files can be regenerated only while the necessary tools, configuration, and dependencies remain available; the evidence cited in your report must be preserved.
 
-A good engineering habit is:
-
-```text
-understand warnings
-rather than normalize warnings
-```
-
-## 12. Save the result
-
-Keep:
-
-```text
-reports/yosys_synthesis.log
-build/alu_top_synth.v
-build/alu_top_synth.svg
-```
-
-The `build/` directory is disposable generated output.
-
-The report is worth preserving.
-
-Commit the synthesis script and report:
-
-```bash
-git add scripts reports
-git commit -m "Add open-source Yosys synthesis flow"
-```
+No Git commit or local build directory is required for the browser checkpoint.
 
 ## Checkpoint
 

@@ -6,13 +6,15 @@ Make one complete baseline implementation of your verified ALU. Do not optimize 
 
 ## 1. Verify the exact source
 
-Open your ASIC 101 project. Run the self-checking ALU testbench using the verification workflow configured for your project. Preserve its output. Fix mismatches before starting physical design.
+Open the separate `ASIC 101 ALU physical` project from Page 12. Verify its exact source with the adder, exhaustive core, directed, and wrapper tests from Pages 7–9, selecting one testbench at a time. Preserve the passing summaries and markers. A counter template test or Completed badge does not substitute for these checks.
 
 Keep `adder8.v`, `alu_core.v` and `alu_top.v` under `src/`. Keep testbenches under `tb/`; never put them in `VERILOG_FILES`. Select only one adder implementation.
 
 ## 2. Edit the project configuration
 
-Open the root `config.json`. Start from the supported SKY130 template and set the following baseline values in JSON or the guided form. Preserve template fields required by the hosted runner. These values are a course starting point, not a claim of a validated timing-clean result.
+Open root `config.json` inherited from the **4-bit Binary Counter** template. Save the original configuration. **Merge the following keys into that file; this is not a complete replacement config.** Replace the old DESIGN_NAME, VERILOG_FILES, clock and geometry values with these values, preserving unlisted template fields. Remove the counter from the source list.
+
+Search the whole config for each changed key, including nested `pdk::...` and `scl::...` overrides; align or remove stale overrides that would replace your intended values. Do not leave duplicate JSON keys. After launch, check the resolved values in run metadata/logs. A template mentioning Tiny Tapeout does not make this custom ALU a qualified Tiny Tapeout submission.
 
 ```json
 {
@@ -51,11 +53,13 @@ Open the root `config.json`. Start from the supported SKY130 template and set th
 | `DIE_AREA` / `CORE_AREA` | Outer block and inner placement region, in micrometers |
 | `FP_CORE_UTIL` / `PL_TARGET_DENSITY_PCT` | Density settings; interpret them with the chosen sizing mode |
 
-The roomy 150 µm square baseline favors inspection over compact area. Compare variants using identical constraints and flow settings.
+The coordinate arrays are `[x_min, y_min, x_max, y_max]` in µm, not width/height pairs. The die is 150 × 150 µm; the core is (140-10) × (140-10) = 130 × 130 µm. Keep the JSON arrays shown rather than converting them into an unverified string format.
+
+With absolute sizing, geometry is fixed. `FP_CORE_UTIL=35` does not shrink this explicit die to achieve 35% utilization. Placement target density influences how cells spread within available placement space and is not the same metric as measured final utilization. The roomy baseline favors inspection over compactness; use identical settings for variant comparisons.
 
 ## 4. Start the physical run
 
-Check your remaining compute allowance. Save the exact configuration and source you intend to build, then click **Run** in the top bar.
+Check your remaining compute allowance. Save the exact configuration and source you intend to build, then choose **Tools → LibreLane → Run LibreLane**.
 
 Watch the stage status and terminal logs. A failed stage needs diagnosis, not repeated identical runs. Record the first actionable error, fix it, verify again if RTL changed, and start a new run.
 
@@ -63,14 +67,16 @@ You do not need a local `librelane` command or Nix shell.
 
 ## 5. Inspect one completed run
 
-Open the completed run's **Analysis** workspace. Inspect:
+Select the completed ALU run in run history, then **Inspect → Open analysis**. Check its run ID against your saved inputs. Inspect:
 
-- Synthesis and area: mapped cell counts and area.
-- Timing: setup/hold results and the clock target.
+- Synthesis and area: identify generic, partly mapped, or fully mapped statistics; save the stage and scope.
+- Timing: choose the **post** data file/stage for the final routed result; record setup and hold separately, with units and their worst corners.
 - Power: estimates and their assumptions.
 - Signoff: available DRC and LVS results and unresolved checks.
 
-Use the **GDS viewer** for layout and the schematic viewer for connectivity. A successful build or an attractive layout does not establish functional correctness or complete tapeout readiness.
+Use **Inspect → 2D interactive layout** for native layout connectivity and **Open 3D GDS** for geometry when offered. Older runs may expose only a subset; record that limitation. A successful build or an attractive layout does not establish functional correctness or complete tapeout readiness.
+
+Audit the inherited check switches. For example, `RUN_KLAYOUT_DRC=0` and `RUN_KLAYOUT_XOR=0` mean those checks were **NOT RUN**, even if the overall flow completes. Other tools may run different checks; name the tool and report. Use PASS, FAIL, NOT RUN, NOT EXPOSED, or UNKNOWN as explained on Page 22. Never turn an absent report into a zero-error result.
 
 ### Recognize the results screens
 
@@ -86,7 +92,7 @@ Use the **GDS viewer** for layout and the schematic viewer for connectivity. A s
 
 Preserve the exact RTL, `config.json`, verification log, run identifier/date, available environment versions, metrics and signoff results. Save layout screenshots and download important outputs offered by the platform before retention expires.
 
-If an intermediate ODB/DEF, a detailed report, or an interactive OpenROAD feature is not exposed, mark it unavailable in this hosted run. A lead can provide a reference artifact or the optional desktop exercise. Do not claim a screenshot of final GDS represents an intermediate stage.
+If an intermediate ODB/DEF, a detailed report, or an interactive OpenROAD feature is not exposed, mark it unavailable in this hosted run. Use the worked examples on subsequent pages to finish the conceptual explanation; optional desktop inspection may add evidence but is not required for the browser route. Do not claim a screenshot of final GDS represents an intermediate stage.
 
 ## Checkpoint
 

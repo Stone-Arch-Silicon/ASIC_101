@@ -66,7 +66,7 @@ It is the floorplan we gave it.
 
 Cell area is the sum of standard-cell physical footprints according to the implementation.
 
-This is much closer to the actual area occupied by logic cells than counting Verilog lines.
+This is much closer to the actual area occupied by logic cells than counting Verilog lines. State whether the sum includes sequential, combinational, clock, filler, and other physical cells. The fixed teaching die area cannot show architecture area savings; compare a consistently defined final cell-area metric. Partly mapped post_dff area is not final total area (Page 14).
 
 ## 2. Performance
 
@@ -104,13 +104,15 @@ Example:
 
 ```text
 constraint = 10.0 ns
-WNS       = +2.0 ns
+worst setup slack = +2.0 ns
 
 rough limiting period ≈ 8.0 ns
 rough frequency ≈ 125 MHz
 ```
 
-This is an approximation for intuition, not a substitute for rerunning timing at the tighter constraint.
+Use only the actual worst final post-route setup slack for the relevant register-to-register path set, with the same constraints and corner assumptions. Do not use clipped WNS=0, a pre-route result, a selected nonworst path, or hold slack. I/O constraints, multicycle relationships, and changing critical paths can invalidate the shortcut. A positive limiting period and closed hold timing are also necessary.
+
+This is an approximation for intuition, not a measured Fmax or a substitute for rerunning timing at the tighter constraint.
 
 For a real result, tighten the clock constraint and rerun the flow.
 
@@ -160,54 +162,30 @@ Therefore always ask:
 Where did the switching activity come from?
 ```
 
-A power number without assumptions is easy to misuse.
+A simulation VCD is not automatically consumed by physical power analysis. Verify an explicit activity input or report annotation; otherwise record the activity model as default or UNKNOWN.
 
-## 6. Find final metrics
+Keep units: 286.775 µW = 0.286775 mW = 0.000286775 W. This conversion example does not establish workload activity, corner, or measured chip power.
 
-Run:
+## 6. Locate the actual metrics
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
+Open the selected run's Analysis summary and Outputs. Inspect available metric JSON/CSV and reports directly in the viewer; no Python or shell command is required. The hosted export can expose only a subset. Record actual filenames instead of assuming `final/metrics.json` exists.
 
-ls "$RUN/final/metrics."*
-```
+For timing use final **post** analysis. For power, area and wirelength establish the stage individually; a dashboard may combine several sources.
 
-LibreLane normally provides:
+## 7. Read metric names and metadata
 
-```text
-metrics.csv
-metrics.json
-```
+Use the output viewer's text search for area, cell, power, slack, WNS, TNS, wire, DRC, or LVS. Read the full key, unit, stage and corner. A number without a documented meaning should remain UNKNOWN.
 
-## 7. Explore `metrics.json` without memorizing key names
+| Evidence field | Why keep it |
+| --- | --- |
+| Run ID and source/config snapshot | Prevents mixing different builds. |
+| Artifact and stage | Distinguishes synthesis, placement, and final routing. |
+| Corner and assumptions | Makes comparisons meaningful. |
+| Field name, value, unit | Preserves the original definition. |
+| Count/area scope | Distinguishes all cells from a subset. |
+| Status / missing reason | Separates zero from unavailable data. |
 
-Use Python to print metrics whose names contain relevant concepts:
-
-```bash
-python3 - "$RUN/final/metrics.json" <<'PY'
-import json
-import sys
-
-path = sys.argv[1]
-with open(path) as f:
-    metrics = json.load(f)
-
-keywords = (
-    "area", "util", "cell", "power", "slack", "wns", "tns",
-    "wire", "route", "drc", "lvs", "clock", "viol"
-)
-
-for key in sorted(metrics):
-    low = key.lower()
-    if any(word in low for word in keywords):
-        print(f"{key}: {metrics[key]}")
-PY
-```
-
-LibreLane metric naming evolves.
-
-This method teaches you to inspect the data instead of assuming one frozen schema.
+NOT EXPOSED is not zero; NOT RUN is not PASS. Keep those statuses in every table.
 
 ## 8. Build your PPA table
 
@@ -229,10 +207,10 @@ with a table like:
 | Worst hold slack | | corner/report: |
 | Die area | 22,500 µm² | teaching floorplan |
 | Core area | 16,900 µm² | teaching floorplan |
-| Standard-cell area | | from flow metrics |
-| Cell count | | from flow metrics/netlist |
+| Standard-cell area | | final stage; units and included cell classes |
+| Cell count | | stage; flattened/hierarchical and cell-class scope |
 | Utilization | | from flow metrics |
-| Estimated power | | include assumptions/corner |
+| Estimated power | | W/mW/µW; activity, frequency, voltage, corner |
 | Routed wirelength | | if reported |
 | DRC violations | | final signoff summary |
 | LVS status | | final signoff summary |
@@ -307,7 +285,7 @@ This course intentionally stays in the ASIC domain.
 - [ ] you understand that a clock constraint is not proof of achieved frequency
 - [ ] you understand dynamic vs leakage power
 - [ ] you understand why switching assumptions matter
-- [ ] you inspected `metrics.json`
+- [ ] you inspected the available native metrics or recorded missing artifacts
 - [ ] you created a baseline PPA table
 - [ ] you did not invent missing metrics
 

@@ -2,7 +2,7 @@
 
 ## What you are learning
 
-On Page 10 you synthesized the ALU with Yosys to learn what synthesis means.
+Page 10 introduced generic synthesis. Now inspect the selected ALU run from Page 13.
 
 Now LibreLane has synthesized it **for a real technology library**.
 
@@ -55,78 +55,28 @@ sky130_fd_sc_hd__
 
 ## 2. Find the synthesis step
 
-Set the run variable again if you opened a new shell:
+Select the saved ALU run, open Analysis and Outputs, and find the synthesis summary/log. There may be multiple intermediate artifacts. Use their stage labels and contents, not a guessed numeric folder prefix.
 
-```bash
-cd ~/asic_101/asic
-RUN="$(ls -dt runs/*/ | head -1)"
-```
+In the course audit, `synthesis/post_dff.json` contained mapped flip-flops **and generic combinational cells**. A mapped register is evidence of partial mapping, not proof that the entire file is the final mapped netlist.
 
-Search the stage names:
+## 3. Identify the available netlist
 
-```bash
-find "$RUN" -maxdepth 1 -mindepth 1 -type d -printf '%f\n' \
-  | grep -Ei 'yosys|synth'
-```
+Look in Outputs for Verilog/JSON associated with final synthesis or the final physical state. Open it and examine cell types. A `.v` extension alone does not distinguish source RTL from a gate-level netlist. Logical netlists often use `.nl.v`; physical netlists may use `.pnl.v` and include explicit power connections. Names vary.
 
-You may see multiple synthesis-related stages.
+Record the exact artifact, run ID, and stage. If only a partly mapped JSON is exposed, label it partly mapped and use the example in section 10. Do not claim to have inspected a missing final netlist.
 
-That is normal.
+## 4. Classify the cells
 
-Do not rely on one hard-coded numeric prefix.
+Use the output viewer's search for `sky130_fd_sc_hd__` and generic names beginning with `$`. Copy the cell-type statistics when available; otherwise make a small manual count from explicit instances and label its scope.
 
-## 3. Find the final gate-level netlist
+| Category | Example | What it establishes |
+| --- | --- | --- |
+| Generic logic | `$_AND_` | Boolean function, no chosen physical cell yet |
+| Mapped combinational | `sky130_fd_sc_hd__and2_1` | Library AND cell chosen |
+| Mapped sequential | `sky130_fd_sc_hd__dfxtp_2` | Positive-edge D flip-flop with a drive variant |
+| Physical support | Fill/tap cells | Physical implementation support, not RTL logic |
 
-The final directory is usually the easiest stable place to begin:
-
-```bash
-find "$RUN/final" -type f \( -name '*.v' -o -name '*.nl.v' -o -name '*.pnl.v' \) | sort
-```
-
-The exact file naming depends on the view.
-
-A file ending in something like:
-
-```text
-.nl.v
-```
-
-is a logical gate-level netlist.
-
-A physical netlist may include explicit power connections and use a name such as:
-
-```text
-.pnl.v
-```
-
-## 4. Search for SKY130 cells
-
-Choose the final synthesized/physical netlist and run something like:
-
-```bash
-grep -o 'sky130_fd_sc_hd__[A-Za-z0-9_]*' <NETLIST_FILE> \
-  | sort \
-  | uniq -c \
-  | sort -nr \
-  | head -30
-```
-
-Replace `<NETLIST_FILE>` with the actual path you found.
-
-You should see a count of cell names.
-
-For example, the design may contain classes of cells corresponding to:
-
-```text
-flip-flops
-muxes
-inverters
-NAND/NOR gates
-XOR/XNOR gates
-buffers
-```
-
-Your exact mapping may differ with tool versions and optimization settings.
+The audit's post_dff example reported 270 cells, including 30 mapped flip-flops and remaining generic logic. Its reported area of 638.112 matched sequential area; **do not present that partial area as final total cell area**. This is an interpretation example from the audit, not an expected result for every run. Missing area models for generic cells prevent a complete mapped-area sum.
 
 ## 5. A standard-cell name contains information
 
@@ -174,7 +124,7 @@ Search the cell count for names that correspond to flip-flops.
 
 Do not worry if the exact cell type is different from what you expected.
 
-Synthesis and optimization are allowed to choose equivalent cells.
+Synthesis and optimization are allowed to choose equivalent cells. Count the declared register bits: 8+8+3 input bits plus 8 result bits and 4 flags = 31. But `negative` always equals y[7], including reset, so those two registered outputs can share one flip-flop. Thirty mapped flops can therefore be correct. Check actual equivalence/optimization evidence rather than treating source bit count as a mandatory cell count.
 
 ## 8. Why source hierarchy may disappear
 
@@ -234,54 +184,34 @@ routing resources
 physical-only cells
 ```
 
-## 10. Compare generic Yosys output with ASIC-mapped output
+## 10. Compare generic and mapped representations
 
-Open both:
+This small illustrative mapping is independent of any missing hosted artifact:
 
-```text
-~/asic_101/build/alu_top_synth.v
-```
+| Function | Generic representation | Possible mapped representation |
+| --- | --- | --- |
+| y = a AND b | `$_AND_` | `sky130_fd_sc_hd__and2_1` |
+| Positive-edge storage | `$_DFF_P_` | `sky130_fd_sc_hd__dfxtp_2` |
 
-from Page 10 and the mapped netlist from LibreLane.
+The generic cell specifies logic; the mapped cell has Liberty timing and LEF/GDS physical views. Mapping may choose a different equivalent gate network, not a one-for-one replacement. A synchronous reset can be implemented using input-selection logic ahead of a D flip-flop; the flop's name need not contain reset.
 
-Ask:
-
-1. Which one contains SKY130 cell names?
-2. Which one is process-independent?
-3. Which one can be connected to characterized SKY130 timing models?
-4. Which one is much closer to something that can be physically placed?
-
-Write a short answer in:
-
-```text
-reports/page14_synthesis_notes.md
-```
+Explain which representation can be placed physically and timed against SKY130 characterization. If your run exposes both stages, attach excerpts; otherwise label this table as an illustrative example.
 
 ## 11. Save synthesis evidence
 
-Create a compact cell summary:
+Create a table with **run ID, artifact, stage, cell type, count, count scope, area units, and area-model completeness**. Preserve the supporting log/JSON/netlist. Separate sequential, combinational, clock/buffer, and physical-only cells; later stages can change these counts.
 
-```bash
-grep -o 'sky130_fd_sc_hd__[A-Za-z0-9_]*' <NETLIST_FILE> \
-  | sort \
-  | uniq -c \
-  | sort -nr \
-  > ../reports/sky130_cell_counts.txt
-```
-
-Do not worry if physical-design stages later add more buffers or special cells.
-
-That is part of the lesson.
+If a total is not exposed, write NOT EXPOSED. Do not sum an incomplete model into a final area claim.
 
 ## Checkpoint
 
 - [ ] you can explain generic synthesis vs technology mapping
-- [ ] you found a gate-level SKY130 netlist
-- [ ] you found `sky130_fd_sc_hd__...` cell instances
+- [ ] you classified the available netlist stage, or documented that it is not exposed
+- [ ] you identified mapped cells and distinguished them from generic primitives
 - [ ] you identified at least one sequential cell class
 - [ ] you understand that multiple drive strengths trade area/power for electrical strength
 - [ ] you understand why source hierarchy can change
-- [ ] you saved a cell-count summary
+- [ ] you saved a cell-count summary with scope and area limitations
 
 ## References
 
