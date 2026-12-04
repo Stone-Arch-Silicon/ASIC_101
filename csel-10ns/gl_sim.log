@@ -1,0 +1,4 @@
+VCD info: dumpfile alu_top.vcd opened for output.
+PASS: alu_top passed 37 reset/latency/flag checks.
+VULKOS_RESULT: PASS
+/home/runner/work/ASIC_101/ASIC_101/files/alu/pd/../tb/alu_top_tb.v:93: $finish called at 186000 (1ps)
